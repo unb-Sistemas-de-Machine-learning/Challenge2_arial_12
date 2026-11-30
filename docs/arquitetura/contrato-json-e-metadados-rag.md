@@ -290,7 +290,7 @@ Este é o payload consolidado devolvido pela API REST ao Painel **Streamlit**.
 | `classificacao_risco` | `string` (enum) | **Sim** | `"INDICADA"`, `"CONTRAINDICADA"`, `"ALERTA_RISCO_GRAVE"`, `"ORIENTACAO_GERAL"`, `"EVIDENCIA_INSUFICIENTE"` | Selo visual principal exibido em destaque no card do Streamlit. |
 | `resumo_decisao` | `string` | **Sim** | Texto claro e acessível ao cidadão | Síntese direta da orientação fundamentada nas evidências. |
 | `detalhamento_vacinal` | `object` ou `null` | Condicional | Preenchido nas rotas `triagem_vacinal` ou `hibrida` | Detalha vacinas em dia e lista de vacinas pendentes com status individual (`INDICADA`, `CONTRAINDICADA`, `AVALIAR_COM_MEDICO`) e `evidencia_ids`. |
-| `detalhamento_clinico_medicamentoso` | `object` ou `null` | Condicional | Preenchido nas rotas `interacao_medicamentosa`, `condutas_doenca` ou `hibrida` | Detalha `medicamento_avaliado`, `doenca_ou_condicao_contexto`, `status_uso`, `condutas_seguras` e `sinais_de_alarme`. |
+| `detalhamento_clinico_medicamentoso` | `object` ou `null` | Condicional | Preenchido nas rotas `interacao_medicamentosa`, `condutas_doenca` ou `hibrida` | Detalha `medicamento_avaliado`, `doenca_ou_condicao_contexto`, `status_uso`, `condutas_seguras`, `sinais_de_alarme` e `evidencia_ids` (obrigatório quando há `status_uso` ou condutas). |
 | `evidencias_oficiais` | `array<object>` | **Sim** | Mínimo 1 item quando `classificacao_risco != "EVIDENCIA_INSUFICIENTE"` | Lista de citações literais recuperadas pelo RAG com os **5 metadados obrigatórios** (`orgao_emissor`, `titulo_documento`, `categoria`, `secao`, `publico_alvo`), `evidencia_id`, `chunk_id`, `trecho_literal` e `score_similaridade`. |
 | `disclaimer_medico` | `string` | **Sim** | Texto fixo não vazio | Aviso legal e ético obrigatório informando limitações médicas. |
 | `metadados_execucao` | `object` | **Sim** | `versao_pipeline`, `versao_prompt`, `versao_indice_rag`, `modelo_llm`, `latencia_ms` | Rastreabilidade MLOps conectada ao MLflow Registry e Prometheus. |
@@ -303,6 +303,8 @@ A camada de validação da API REST (`#19`/`#21`) e dos agentes (`#13`, `#15` e 
 2. **Precedência Máxima de Severidade:** quando múltiplos agentes retornam achados distintos em uma mesma consulta (ex.: uma vacina indicada e outra contraindicada na gestação), o campo global `classificacao_risco` deve refletir sempre a maior severidade observada, segundo a ordem:  
    `ALERTA_RISCO_GRAVE` > `CONTRAINDICADA` > `ORIENTACAO_GERAL` > `INDICADA`.
 3. **Obrigatoriedade de *Disclaimer*:** `disclaimer_medico` é injetado de forma determinística pelo backend (nunca delegado exclusivamente à geração livre do LLM).
+
+A implementação está em `src/agents/guardrails.py` (`aplicar_guardrails`) e no schema `SaidaConsulta` (`src/agents/schemas.py`). As regras de bloqueio estão detalhadas em [Prompts e Schemas, Seção 5](/agentes/prompts-e-schemas.md#5-guardrails-de-saída-19).
 
 ### 5.3. Exemplos de Payloads de Saída
 
@@ -417,7 +419,8 @@ A camada de validação da API REST (`#19`/`#21`) e dos agentes (`#13`, `#15` e 
       "Vômitos persistentes",
       "Sangramento de mucosas (gengiva, nariz) ou manchas roxas",
       "Tontura, queda de pressão ao levantar ou sonolência/irritabilidade"
-    ]
+    ],
+    "evidencia_ids": ["EV-01", "EV-02"]
   },
   "evidencias_oficiais": [
     {

@@ -12,17 +12,11 @@ from datetime import UTC, datetime
 
 import requests
 
+from src.agents.guardrails import DISCLAIMER_PADRAO
+
 VARIAVEL_URL_API = "EVIDENCIA_API_URL"
 ROTA_CONSULTAR = "/api/v1/consultar"
 TIMEOUT_SEGUNDOS = 90
-
-DISCLAIMER_PADRAO = (
-    "Aviso importante: o EvidencIA Saúde é um assistente informativo baseado em "
-    "documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza "
-    "diagnóstico médico, não substitui consulta profissional e não prescreve "
-    "medicamentos ou vacinas. Em caso de sinais de alarme ou emergência, procure "
-    "imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192)."
-)
 
 
 class ErroConsulta(Exception):

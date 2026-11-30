@@ -81,7 +81,7 @@ Espelha os limites já usados pela interface (`src/ui/contrato.py`), sem importa
 
 ### 2.4. *Guardrails* já embutidos nos schemas
 
-Os validadores antecipam, na saída de cada agente, as invariantes da Seção 5.2 do contrato (a `#19` aplica a versão final na API):
+Os validadores antecipam, na saída de cada agente, as invariantes da Seção 5.2 do contrato (a `#19` aplica a versão final na API, ver [Seção 5](#5-guardrails-de-saída-19)):
 
 1. **Zero Evidence, Zero Recommendation:** classificação diferente de `EVIDENCIA_INSUFICIENTE` exige ao menos uma evidência; `EVIDENCIA_INSUFICIENTE` não pode trazer vacina classificada, `status_uso` nem condutas.
 2. **Rastreabilidade:** todo `evidencia_id` citado nos achados precisa existir em `evidencias_recuperadas`; IDs não se repetem.
@@ -207,3 +207,57 @@ No plano gratuito do Groq, o limite de tokens por minuto do `openai/gpt-oss-20b`
 | Data | Modelo | `VERSAO_PROMPTS` | Golden | Rota + agentes | Casos críticos | *Fallbacks* | Latência média |
 | :--- | :--- | :--- | :--- | :-: | :-: | :-: | :-: |
 | 25/11/2026 | `openai/gpt-oss-20b` (Groq) | `prompts-v1.0.0` | `golden-v2.0.0` | 19/19 | 9/9 | 0 | 4,9 s |
+
+---
+
+## 5. *Guardrails* de saída (`#19`)
+
+`src/agents/guardrails.py` é a última barreira antes da resposta da API. A função `aplicar_guardrails(contrato, buscas, saidas)` recebe o `ContratoRoteado`, os `ResultadoBusca` do RAG e as saídas dos especialistas. Ela não chama o LLM e é totalmente determinística. Ou devolve a resposta consolidada, ou devolve a resposta *fail-safe* da Seção 5.3 do contrato (Saída C).
+
+```python
+from src.agents.guardrails import aplicar_guardrails
+
+resposta = aplicar_guardrails(contrato, [busca_vacinas, busca_dengue], [saida_vacinal, saida_medicamentos])
+payload = resposta.model_dump(mode="json")  # SaidaConsulta, já validada
+```
+
+### 5.1. Regras de bloqueio
+
+Qualquer uma das condições abaixo bloqueia a geração livre e devolve `EVIDENCIA_INSUFICIENTE` com a mensagem fixa `MENSAGEM_ABSTINENCIA`, sem detalhamentos nem evidências:
+
+| `motivo_bloqueio` | Condição | `rota_acionada` |
+| :--- | :--- | :--- |
+| `entrada_insuficiente` | O roteador marcou `entrada_suficiente = false`. | `fora_de_escopo` |
+| `fora_de_escopo` | Rota `fora_de_escopo`, mesmo que algum agente tenha respondido. | `fora_de_escopo` |
+| `evidencia_insuficiente_rag` | Nenhuma busca, ou todas com `evidencia_insuficiente = true`. | `evidencia_insuficiente` |
+| `score_abaixo_limiar` | Nenhum trecho atinge o limiar (o `threshold` da busca ou o parâmetro `limiar`). | `evidencia_insuficiente` |
+| `saida_especialista_invalida` | A saída do agente não passa no próprio schema (`SaidaTriagemVacinal`/`SaidaMedicamentosCondutas`). | `evidencia_insuficiente` |
+| `agente_nao_roteado` | Respondeu um agente que não está em `agentes_alvo`. | `evidencia_insuficiente` |
+| `sem_recomendacao_especialista` | Nenhum especialista respondeu, ou todos se abstiveram. | `evidencia_insuficiente` |
+| `evidencia_nao_recuperada` | Evidência citada com `chunk_id` fora dos trechos recuperados acima do limiar. | `evidencia_insuficiente` |
+| `trecho_divergente` | `trecho_literal` diferente do trecho recuperado (só diferenças de espaço são toleradas). | `evidencia_insuficiente` |
+| `saida_invalida` | O payload consolidado não passa em `SaidaConsulta`. | `evidencia_insuficiente` |
+
+Quando a resposta é aprovada, os metadados de cada evidência (título, órgão, seção, score) vêm do RAG, e não da cópia feita pelo LLM. As evidências dos agentes são renumeradas (`EV-01`, `EV-02`...) sem repetir `chunk_id`, e os `evidencia_ids` dos detalhamentos acompanham a renumeração. O `classificacao_risco` é a maior severidade entre os especialistas que responderam, e o `disclaimer_medico` é sempre `DISCLAIMER_PADRAO`, que também é usado pela interface.
+
+Cada execução gera uma linha de log JSON (`guardrails_aprovado` ou `guardrails_bloqueio`) com `request_id`, rota, selo, `motivo_bloqueio`, agentes e quantidade de evidências, sem o relato nem dados pessoais. É a base da taxa de *fallback* monitorada na `#22`.
+
+### 5.2. Schema da resposta final (`SaidaConsulta`)
+
+`SaidaConsulta` implementa a Seção 5.1 do contrato e impõe as invariantes da Seção 5.2 em qualquer payload, inclusive se a API montar a resposta por outro caminho:
+
+* `EVIDENCIA_INSUFICIENTE` exige rota `evidencia_insuficiente` ou `fora_de_escopo`, sem detalhamentos nem evidências; essas duas rotas só aceitam `EVIDENCIA_INSUFICIENTE`;
+* qualquer outro selo exige ao menos uma evidência e um detalhamento compatível com a rota;
+* todo `evidencia_id` citado existe em `evidencias_oficiais`, e `status_uso`/`condutas_seguras` exigem `evidencia_ids` no detalhamento clínico;
+* `classificacao_risco` nunca é menos grave que os itens avaliados;
+* `disclaimer_medico` não pode ser vazio.
+
+Os nomes da issue `#19` correspondem aos campos do contrato assim:
+
+| Issue `#19` | Campo em `SaidaConsulta` |
+| :--- | :--- |
+| `selo_risco` | `classificacao_risco` |
+| `condutas` | `detalhamento_vacinal.vacinas_pendentes` / `detalhamento_clinico_medicamentoso.condutas_seguras` |
+| `trecho_oficial` | `evidencias_oficiais[].trecho_literal` |
+| `fonte` | `evidencias_oficiais[].orgao_emissor`, `titulo_documento`, `chunk_id` |
+| `disclaimer` | `disclaimer_medico` |
