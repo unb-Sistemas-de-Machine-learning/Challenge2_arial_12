@@ -4,9 +4,9 @@
   "hash_corpus": "ccc6c2f4f1b0476906cda8486089143fc6bfe8d138b13133049054f55b5dc519",
   "hash_chunks": "033882fe02ed5d2e1a0df00d96a81ac7f3960552bb8006d6bf139ae24662d0bd",
   "hash_indice": "b6a9f440ca14b1ac7a0eed88c1cc74a6f9a31fb614e5df476eb3bf3991af1271",
-  "gerado_em": "2026-11-25T18:41:53Z",
+  "gerado_em": "2026-11-30T14:29:45Z",
   "git": {
-    "commit": "5668167f2a6aefacccd46ba471f3da627bf95fd5",
+    "commit": "c9feb31a79c9c7d32cf3db556b1777e669137e34",
     "alteracoes_nao_commitadas": true
   },
   "comando": "python -m src.rag.ingestao",
