@@ -51,6 +51,28 @@ $env:EVIDENCIA_API_URL = "http://localhost:8000"   # PowerShell
 export EVIDENCIA_API_URL=http://localhost:8000     # Linux/macOS
 ```
 
+## Base vetorial e recuperação semântica (RAG)
+
+O pipeline em lote (`src/rag/ingestao.py`) lê os 11 PDFs oficiais de `data/raw/`,
+valida o sha256 e os metadados do contrato e grava a base vetorial local em
+`data/vectorstore/` (ChromaDB + embeddings `fastembed`):
+
+```sh
+uv run python -m src.rag.ingestao
+```
+
+Com o índice gerado, o motor de recuperação semântica (`src/rag/recuperacao.py`)
+consulta a coleção com filtros opcionais (`vacina`, `medicamento`,
+`protocolo_doenca`, além de `categoria`, `secao`, `publico_alvo`, `orgao_emissor`
+e `entidade`) e sinaliza `evidencia_insuficiente` abaixo do limiar de relevância:
+
+```sh
+uv run python -m src.rag.recuperacao "Posso tomar ibuprofeno com suspeita de dengue?" --tipo medicamento --tipo protocolo_doenca
+uv run python -m src.rag.recuperacao "Gestante de 20 semanas pode tomar febre amarela?" --tipo vacina --publico gestante --json
+```
+
+Detalhes do corpus em [Data Card do Corpus Oficial](docs/data_card.md).
+
 ## Agente Estruturador e Roteador
 
 O agente de entrada (`src/agents/estruturador_roteador.py`) usa um LLM
