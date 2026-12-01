@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import Protocol
 
 from src.agents.fontes_imunizacao import FONTES, FonteRegra
@@ -157,6 +157,55 @@ def _reforco_dt(ano_dose: int | None, ano_atual: int) -> _Decisao:
     )
 
 
+def _recomendacao_gestacional(
+    vacina: str, perfil: PerfilUsuario, registro: VacinaTomada | None, hoje: date
+) -> _Decisao:
+    janela = {"dtpa": 20, "vsr": 28}.get(vacina)
+    semanas = perfil.semanas_gestacao
+    if janela is not None:
+        if semanas is None:
+            return _Decisao(
+                f"Confirme a semana gestacional. O calendário prevê a dose a partir "
+                f"da {janela}ª semana, em cada gestação.",
+                "AVALIAR_COM_MEDICO",
+            )
+        if semanas < janela:
+            return _Decisao(f"A janela da vacina começa na {janela}ª semana.")
+
+    ultima = registro.ano_ultima_dose if registro is not None else None
+    if registro is not None and registro.doses_tomadas > 0:
+        inicio = hoje - timedelta(weeks=semanas or 42, days=6)
+        primeira_data = inicio + timedelta(weeks=janela or 0)
+        if vacina == "covid_19":
+            # Com o ano apenas, só é seguro descartar dose recente se até
+            # o último dia daquele ano estiver a mais de seis meses.
+            ano_limite = (hoje - timedelta(days=184)).year
+            if ultima is None or ultima >= min(primeira_data.year, ano_limite):
+                return _Decisao(
+                    "Confira se houve dose nesta gestação e se já passaram seis "
+                    "meses desde a última dose.",
+                    "AVALIAR_COM_MEDICO",
+                )
+        elif ultima is None or ultima >= primeira_data.year:
+            return _Decisao(
+                "O ano informado não confirma se a dose foi tomada na janela "
+                "desta gestação. Confira no cartão.",
+                "AVALIAR_COM_MEDICO",
+            )
+
+    if vacina == "covid_19":
+        return _Decisao(
+            "O calendário indica uma dose a cada gestação, se ainda não foi "
+            "tomada e respeitado o intervalo de seis meses da última dose.",
+            "INDICADA",
+        )
+    return _Decisao(
+        f"O calendário indica uma dose a partir da {janela}ª semana em cada "
+        "gestação. Confira se a dose desta gestação já foi registrada.",
+        "INDICADA",
+    )
+
+
 def _influenza(registro: VacinaTomada | None, ano_atual: int) -> _Decisao:
     if (
         registro
@@ -175,6 +224,93 @@ def _influenza(registro: VacinaTomada | None, ano_atual: int) -> _Decisao:
         "não houver dose registrada nesta temporada.",
         "INDICADA",
     )
+
+
+def _avaliar_gestante(
+    vacina: str,
+    perfil: PerfilUsuario,
+    historico: dict[str, VacinaTomada | None],
+    buscar: Callable[[str], list[TrechoRecuperado]],
+    hoje: date,
+) -> _Avaliacao | None:
+    registro = historico.get(vacina)
+    if vacina in {"dtpa", "vsr", "covid_19"}:
+        regra = "covid" if vacina == "covid_19" else vacina
+        return _Avaliacao(
+            _recomendacao_gestacional(vacina, perfil, registro, hoje), buscar(regra)
+        )
+    if vacina == "hepatite_b":
+        return _Avaliacao(_esquema_basico(registro, 3), buscar("hepatite_gestante"))
+    if vacina == "influenza":
+        trechos = buscar("influenza_gestante")
+        # Um trecho estabelece o público, o outro sustenta a atualização da temporada.
+        return _Avaliacao(
+            _influenza(registro, hoje.year), trechos if len(trechos) == 2 else []
+        )
+    if vacina == "dupla_adulto_dt":
+        dtpa = historico.get("dtpa")
+        total = (registro.doses_tomadas if registro else 0) + (
+            dtpa.doses_tomadas if dtpa else 0
+        )
+        if total >= 3:
+            decisao = _Decisao(
+                "O esquema básico de tétano e difteria está completo. A dose "
+                "de dTpa da gestação é avaliada separadamente.",
+                em_dia=True,
+            )
+        elif total == 2:
+            decisao = _Decisao(
+                "A equipe de pré-natal deve conferir as datas e se a dTpa desta "
+                "gestação completa o esquema.",
+                "AVALIAR_COM_MEDICO",
+            )
+        else:
+            decisao = _Decisao(
+                "Confira o cartão com o pré-natal. Se o esquema estiver "
+                "incompleto, a equipe verifica como completá-lo com dT e dTpa.",
+                "INDICADA",
+            )
+        return _Avaliacao(decisao, buscar("dt_gestante"))
+    if vacina == "dengue":
+        return _Avaliacao(
+            _Decisao(
+                "A vacina da dengue está contraindicada durante a gestação.",
+                "CONTRAINDICADA",
+            ),
+            buscar("dengue_restricao"),
+        )
+    if vacina == "febre_amarela":
+        restricao = buscar("febre_amarela_restricao")
+        excecao = buscar("febre_amarela_excecao")
+        texto = "A vacina de febre amarela está contraindicada como regra geral na gestação."
+        if excecao:
+            texto += (
+                " Em área com circulação confirmada do vírus, se não for possível "
+                "adiar, a equipe de saúde deve avaliar o risco-benefício."
+            )
+        return _Avaliacao(
+            _Decisao(texto, "CONTRAINDICADA"), restricao + excecao if restricao else []
+        )
+    # O índice atual não contém um trecho conclusivo sobre tríplice viral na
+    # gestação. A ausência de contraindicação recuperada não autoriza indicação.
+    return None
+
+
+def _proteger_indicacao(
+    vacina: str, perfil: PerfilUsuario, decisao: _Decisao
+) -> _Decisao:
+    if decisao.status == "INDICADA" and (
+        "imunossuprimido" in map(chave, perfil.comorbidades)
+        or normalizar_vacina(vacina)
+        in map(normalizar_vacina, perfil.alergias_conhecidas)
+        or (perfil.lactante and vacina == "febre_amarela")
+    ):
+        return _Decisao(
+            "O calendário geral não resolve a condição informada. Confirme "
+            "com a equipe de vacinação.",
+            "AVALIAR_COM_MEDICO",
+        )
+    return decisao
 
 
 def _avaliar_adulto(
