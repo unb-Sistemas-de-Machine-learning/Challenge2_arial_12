@@ -45,13 +45,20 @@ from src.ui.contrato import (
 )
 from src.ui.exemplos import EXEMPLOS, exemplo, previsualizacao_ativa
 
+# Selo de cada classificação: (nome exibido, cor da etiqueta, ícone).
+# Cada selo tem cor, ícone e nome, para não depender só da cor. O vermelho é
+# exclusivo do alerta grave, por isso a cor principal do tema é outra
+# (.streamlit/config.toml).
 SELOS = {
-    "INDICADA": (st.success, "Indicada"),
-    "CONTRAINDICADA": (st.warning, "Contraindicada"),
-    "ALERTA_RISCO_GRAVE": (st.error, "Alerta de risco grave"),
-    "ORIENTACAO_GERAL": (st.info, "Orientação geral"),
-    "EVIDENCIA_INSUFICIENTE": (st.info, "Evidência insuficiente"),
+    "INDICADA": ("Indicada", "green", ":material/check_circle:"),
+    "CONTRAINDICADA": ("Contraindicada", "orange", ":material/block:"),
+    "ALERTA_RISCO_GRAVE": ("Alerta de risco grave", "red", ":material/emergency:"),
+    "ORIENTACAO_GERAL": ("Orientação geral", "blue", ":material/info:"),
+    "EVIDENCIA_INSUFICIENTE": ("Evidência insuficiente", "gray", ":material/help:"),
 }
+# Valor fora do contrato: mostra o próprio valor em cinza, sem quebrar a tela.
+COR_SELO_DESCONHECIDO = "gray"
+ICONE_SELO_DESCONHECIDO = ":material/help:"
 
 
 def secao_perfil() -> dict:
@@ -168,12 +175,23 @@ def secao_consulta() -> dict:
     }
 
 
+def exibir_selo(classificacao: str, resumo: str) -> None:
+    """Caixa com a etiqueta colorida do selo e o resumo da decisão."""
+    nome, cor, icone = SELOS.get(
+        classificacao,
+        (classificacao, COR_SELO_DESCONHECIDO, ICONE_SELO_DESCONHECIDO),
+    )
+    with st.container(border=True):
+        st.badge(nome, icon=icone, color=cor)
+        if resumo:
+            st.write(resumo)
+
+
 def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     st.divider()
     st.subheader("Resultado")
-    classificacao = resposta.get("classificacao_risco", "EVIDENCIA_INSUFICIENTE")
-    exibir, rotulo = SELOS.get(classificacao, (st.info, classificacao))
-    exibir(f"**{rotulo}**\n\n{resposta.get('resumo_decisao', '')}")
+    classificacao = str(resposta.get("classificacao_risco") or "EVIDENCIA_INSUFICIENTE")
+    exibir_selo(classificacao, resposta.get("resumo_decisao") or "")
 
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):
@@ -197,7 +215,7 @@ def secao_previsualizacao() -> None:
     classificacao = st.selectbox(
         "Selo do exemplo",
         options=list(EXEMPLOS),
-        format_func=lambda chave: SELOS[chave][1],
+        format_func=lambda chave: SELOS[chave][0],
         key="previsualizacao_selo",
     )
     exibir_resposta(exemplo(classificacao))
