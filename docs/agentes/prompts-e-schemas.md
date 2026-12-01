@@ -217,7 +217,9 @@ No plano gratuito do Groq, o limite de tokens por minuto do `openai/gpt-oss-20b`
 ```python
 from src.agents.guardrails import aplicar_guardrails
 
-resposta = aplicar_guardrails(contrato, [busca_vacinas, busca_dengue], [saida_vacinal, saida_medicamentos])
+resposta = aplicar_guardrails(
+    contrato, [busca_vacinas, busca_dengue], [saida_vacinal, saida_medicamentos]
+)
 payload = resposta.model_dump(mode="json")  # SaidaConsulta, já validada
 ```
 
