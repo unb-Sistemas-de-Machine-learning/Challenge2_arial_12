@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ValidationError
 
+from src.agents.citacoes import RegistroDeEvidencias
 from src.agents.schemas import (
     AgenteId,
     ContratoRoteado,
@@ -285,11 +286,11 @@ class _Citacoes:
 
     def __init__(self, trechos: Mapping[str, TrechoRecuperado]) -> None:
         self._trechos = trechos
-        self._por_chunk: dict[str, EvidenciaRecuperada] = {}
+        self._registro = RegistroDeEvidencias()
 
     @property
     def evidencias(self) -> list[EvidenciaRecuperada]:
-        return list(self._por_chunk.values())
+        return self._registro.evidencias
 
     def renomeador(self, saida: SaidaEspecialista):
         """Traduz os ``evidencia_id`` locais do agente para os IDs da resposta."""
@@ -308,10 +309,7 @@ class _Citacoes:
             trecho.texto_literal
         ):
             raise BloqueioGuardrail("trecho_divergente")
-        if trecho.chunk_id not in self._por_chunk:
-            novo_id = f"EV-{len(self._por_chunk) + 1:02d}"
-            self._por_chunk[trecho.chunk_id] = trecho.para_evidencia(novo_id)
-        return self._por_chunk[trecho.chunk_id].evidencia_id
+        return self._registro.citar(trecho)
 
 
 def _sem_espacos_extras(texto: str) -> str:

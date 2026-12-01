@@ -7,13 +7,13 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Protocol
 
+from src.agents.citacoes import RegistroDeEvidencias
 from src.agents.fontes_imunizacao import FONTES, FonteRegra
 from src.agents.normalizacao import VACINAS_MVP, chave, normalizar_vacina
 from src.agents.schemas import (
     AchadosTriagemVacinal,
     ClassificacaoRisco,
     ContratoRoteado,
-    EvidenciaRecuperada,
     PerfilUsuario,
     PublicoAlvo,
     SaidaTriagemVacinal,
@@ -105,19 +105,6 @@ def _buscar_trechos(
             ):
                 trechos[trecho.chunk_id] = trecho
     return [trechos[f.chunk_id] for f in FONTES[regra] if f.chunk_id in trechos]
-
-
-def _registrar_evidencias(
-    trechos: list[TrechoRecuperado], por_chunk: dict[str, EvidenciaRecuperada]
-) -> list[str]:
-    ids = []
-    for trecho in trechos:
-        if trecho.chunk_id not in por_chunk:
-            por_chunk[trecho.chunk_id] = trecho.para_evidencia(
-                f"EV-{len(por_chunk) + 1:02d}"
-            )
-        ids.append(por_chunk[trecho.chunk_id].evidencia_id)
-    return ids
 
 
 def _historico_por_vacina(
@@ -453,7 +440,7 @@ def avaliar_imunizacao(
     em_dia = []
     notas = []
     sem_cobertura = []
-    por_chunk: dict[str, EvidenciaRecuperada] = {}
+    registro = RegistroDeEvidencias()
     classificacoes: list[ClassificacaoRisco] = []
     for vacina in candidatas:
         consultada = vacina in citadas
@@ -482,7 +469,7 @@ def avaliar_imunizacao(
             # Uma incerteza sobre dT não muda o selo da resposta específica.
             decisao = _Decisao(decisao.texto)
         decisao = _proteger_indicacao(vacina, perfil, decisao)
-        ids = _registrar_evidencias(resultado.trechos, por_chunk)
+        ids = registro.citar_todos(resultado.trechos)
         if decisao.em_dia:
             em_dia.append(vacina)
         if decisao.status:
@@ -504,10 +491,10 @@ def avaliar_imunizacao(
 
     if sem_cobertura:
         notas.append(f"Evidência insuficiente para: {', '.join(sem_cobertura)}.")
-    if not por_chunk:
+    if not registro.evidencias:
         notas.append("Leve o cartão à unidade de saúde para avaliação.")
     selo = maior_severidade(
-        classificacoes or (["ORIENTACAO_GERAL"] if por_chunk else [])
+        classificacoes or (["ORIENTACAO_GERAL"] if registro.evidencias else [])
     )
     return SaidaTriagemVacinal(
         classificacao_parcial=selo,
@@ -517,5 +504,5 @@ def avaliar_imunizacao(
             resumo_agente=" ".join(notas)
             or "Confira os achados e as evidências do calendário.",
         ),
-        evidencias_recuperadas=list(por_chunk.values()),
+        evidencias_recuperadas=registro.evidencias,
     )
