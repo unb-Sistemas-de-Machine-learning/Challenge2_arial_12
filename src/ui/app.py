@@ -43,6 +43,7 @@ from src.ui.contrato import (
     montar_payload,
     validar,
 )
+from src.ui.exemplos import EXEMPLOS, exemplo, previsualizacao_ativa
 
 SELOS = {
     "INDICADA": (st.success, "Indicada"),
@@ -167,14 +168,14 @@ def secao_consulta() -> dict:
     }
 
 
-def exibir_resposta(resposta: dict, payload: dict) -> None:
+def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     st.divider()
     st.subheader("Resultado")
     classificacao = resposta.get("classificacao_risco", "EVIDENCIA_INSUFICIENTE")
     exibir, rotulo = SELOS.get(classificacao, (st.info, classificacao))
     exibir(f"**{rotulo}**\n\n{resposta.get('resumo_decisao', '')}")
 
-    if resposta.get("modo_demonstracao"):
+    if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):
             st.json(payload)
 
@@ -182,6 +183,24 @@ def exibir_resposta(resposta: dict, payload: dict) -> None:
     disclaimer = resposta.get("disclaimer_medico")
     if disclaimer and disclaimer != DISCLAIMER_PADRAO:
         st.caption(disclaimer)
+
+
+def secao_previsualizacao() -> None:
+    """Mostra as respostas de exemplo no painel (só com a variável ligada)."""
+    st.divider()
+    st.header("Pré-visualização do painel")
+    st.warning(
+        "**Pré-visualização:** respostas de exemplo com texto fictício, sem "
+        "valor clínico. Servem só para ver o visual do painel.",
+        icon="⚠️",
+    )
+    classificacao = st.selectbox(
+        "Selo do exemplo",
+        options=list(EXEMPLOS),
+        format_func=lambda chave: SELOS[chave][1],
+        key="previsualizacao_selo",
+    )
+    exibir_resposta(exemplo(classificacao))
 
 
 def main() -> None:
@@ -228,6 +247,9 @@ def main() -> None:
 
     if "resultado" in st.session_state:
         exibir_resposta(*st.session_state["resultado"])
+
+    if previsualizacao_ativa():
+        secao_previsualizacao()
 
     st.caption(DISCLAIMER_PADRAO)
 

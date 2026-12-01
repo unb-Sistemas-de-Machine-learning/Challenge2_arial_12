@@ -14,10 +14,17 @@ título de cada documento deixa claro que ele é fictício.
 from __future__ import annotations
 
 import copy
+import os
 
 from src.ui.cliente import DISCLAIMER_PADRAO
 
+VARIAVEL_PREVISUALIZACAO = "EVIDENCIA_PREVISUALIZACAO"
 TIMESTAMP_EXEMPLO = "2026-11-30T12:00:00Z"
+
+
+def previsualizacao_ativa() -> bool:
+    """Indica se a pré-visualização do painel está ligada (valor ``1``)."""
+    return os.environ.get(VARIAVEL_PREVISUALIZACAO, "").strip() == "1"
 
 
 def _evidencia(numero: int, orgao_emissor: str, categoria: str, secao: str) -> dict:

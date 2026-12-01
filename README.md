@@ -51,6 +51,18 @@ $env:EVIDENCIA_API_URL = "http://localhost:8000"   # PowerShell
 export EVIDENCIA_API_URL=http://localhost:8000     # Linux/macOS
 ```
 
+Para ver o visual do painel de resposta sem a API, ligue a **pré-visualização**.
+Ela acrescenta, no fim da tela, um seletor com uma resposta de exemplo para cada
+selo de risco. Os textos são fictícios e não têm valor clínico.
+
+```powershell
+$env:EVIDENCIA_PREVISUALIZACAO = "1"   # PowerShell
+```
+
+```sh
+export EVIDENCIA_PREVISUALIZACAO=1     # Linux/macOS
+```
+
 ## Base vetorial e recuperação semântica (RAG)
 
 O pipeline em lote (`src/rag/ingestao.py`) lê os 11 PDFs oficiais de `data/raw/`,
