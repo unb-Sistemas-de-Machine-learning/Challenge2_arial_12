@@ -1,13 +1,11 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from src.agents.fontes_medicamentos_condutas import FONTES
-from src.agents.medicamentos_condutas import (
-    _avaliar_medicamento,
-    _BuscaClinica,
-)
+from src.agents.medicamentos_condutas import avaliar_medicamentos_condutas
 from src.agents.normalizacao import normalizar_medicamento
 from src.agents.schemas import ContratoRoteado
 from src.rag import config
@@ -16,6 +14,7 @@ from src.rag.chunking import montar_chunks
 from src.rag.ingestao import processar_fonte
 from src.rag.recuperacao import (
     FiltrosBusca,
+    Recuperador,
     ResultadoBusca,
     TrechoRecuperado,
 )
@@ -27,6 +26,7 @@ _GOLDEN = json.loads(
     .read_text(encoding="utf-8")
 )
 _CASOS = {caso["id"]: caso for caso in _GOLDEN["casos"]}
+_ALVO = "agente_medicamentos_condutas"
 
 
 @pytest.fixture(scope="module")
@@ -121,20 +121,111 @@ def _contrato(caso_id: str, *, relato: str | None = None) -> ContratoRoteado:
     )
 
 
-@pytest.mark.parametrize(
-    ("caso_id", "medicamento"),
-    [("GD-06", "ibuprofeno"), ("GD-07", "acido_acetilsalicilico")],
-)
-def test_contraindicacao_critica_de_medicamento(caso_id, medicamento, trechos_oficiais):
-    recuperador = RecuperadorTeste(trechos_oficiais)
-    buscar = _BuscaClinica(recuperador, ["geral", "adulto", "pacientes_com_dengue"])
-    avaliacao = _avaliar_medicamento(
-        medicamento, ["dengue"], _contrato(caso_id), buscar
-    )
-    assert avaliacao is not None
-    assert avaliacao.status == "CONTRAINDICADO"
-    assert avaliacao.classificacao == "ALERTA_RISCO_GRAVE"
-    assert {tuple(f.tipos) for f in recuperador.filtros} == {
-        ("medicamento",),
-        ("protocolo_doenca",),
+def _comparar_caso(caso_id, recuperador):
+    saida = avaliar_medicamentos_condutas(_contrato(caso_id), recuperador)
+    gabarito = _CASOS[caso_id]["gabarito"]
+    assert saida.classificacao_parcial == gabarito["classificacao_risco_esperada"]
+    assert {a.medicamento: a.status for a in saida.medicamentos} == {
+        item["item"]: item["status"] for item in gabarito["status_por_item"]
     }
+    for achado in [
+        *(a.achado for a in saida.medicamentos),
+        *saida.condutas_seguras,
+        *saida.sinais_de_alarme,
+    ]:
+        assert achado.chunk_ids
+        assert set(achado.chunk_ids) <= {t.chunk_id for t in saida.trechos_recuperados}
+    return saida
+
+
+@pytest.mark.parametrize("caso_id", [f"GD-{n:02}" for n in range(6, 18)])
+def test_golden_medicamentos_e_condutas(caso_id, trechos_oficiais) -> None:
+    recuperador = RecuperadorTeste(trechos_oficiais)
+    saida = _comparar_caso(caso_id, recuperador)
+    if caso_id in {"GD-06", "GD-07"}:
+        assert {tuple(f.tipos) for f in recuperador.filtros} == {
+            ("medicamento",),
+            ("protocolo_doenca",),
+        }
+        assert "risco de sangramento" in saida.medicamentos[0].achado.texto
+    if caso_id in {"GD-14", "GD-16"}:
+        assert "imediatamente" in saida.condutas_seguras[0].texto
+        assert saida.sinais_de_alarme
+    if caso_id == "GD-13":
+        assert any("hidratação oral" in item.texto for item in saida.condutas_seguras)
+        assert saida.sinais_de_alarme
+    if caso_id == "GD-15":
+        assert any("exame de malária" in item.texto for item in saida.condutas_seguras)
+    if caso_id == "GD-17":
+        assert not recuperador.filtros
+
+
+@pytest.mark.parametrize(
+    "relato",
+    [
+        "Estou com febre, sem vômitos persistentes e sangramento. O que faço?",
+        "Quais são os sinais de alarme? Vômitos persistentes são preocupantes?",
+        "Será que vômitos persistentes podem ser um sinal de alarme?",
+        "Não tive vômitos persistentes, nem minha gengiva está sangrando.",
+    ],
+)
+def test_negacoes_e_perguntas_nao_disparam_alerta(relato, trechos_oficiais) -> None:
+    saida = avaliar_medicamentos_condutas(
+        _contrato("GD-13", relato=relato), RecuperadorTeste(trechos_oficiais)
+    )
+    assert saida.classificacao_parcial == "ORIENTACAO_GERAL"
+    assert saida.sinais_de_alarme
+
+
+def test_evidencia_parcial_mantem_cuidados_sem_liberar_medicamento(
+    trechos_oficiais,
+) -> None:
+    trechos = [t for t in trechos_oficiais if t.categoria == "protocolo_clinico"]
+    recuperador = RecuperadorTeste(trechos)
+    saida = avaliar_medicamentos_condutas(_contrato("GD-08"), recuperador)
+    assert saida.classificacao_parcial == "ORIENTACAO_GERAL"
+    assert not saida.medicamentos
+    assert saida.condutas_seguras
+
+
+def test_alarme_presente_tem_precedencia_sobre_indicacao(trechos_oficiais) -> None:
+    contrato = _contrato(
+        "GD-08",
+        relato="Estou sem febre, agora estou com vômitos persistentes. Posso tomar dipirona?",
+    )
+    saida = avaliar_medicamentos_condutas(contrato, RecuperadorTeste(trechos_oficiais))
+    assert saida.classificacao_parcial == "ALERTA_RISCO_GRAVE"
+    assert "imediatamente" in saida.condutas_seguras[0].texto
+    assert not saida.medicamentos
+
+
+def test_protocolo_sozinho_sustenta_alerta_se_tambem_sustenta_gravidade(
+    trechos_oficiais,
+) -> None:
+    trechos = [t for t in trechos_oficiais if t.categoria == "protocolo_clinico"]
+    saida = avaliar_medicamentos_condutas(_contrato("GD-06"), RecuperadorTeste(trechos))
+    assert saida.classificacao_parcial == "ALERTA_RISCO_GRAVE"
+    sem_risco = [
+        t for t in trechos if not t.chunk_id.endswith("sinais-de-alarme-p18-c01")
+    ]
+    saida = avaliar_medicamentos_condutas(
+        _contrato("GD-06"), RecuperadorTeste(sem_risco)
+    )
+    assert saida.classificacao_parcial == "CONTRAINDICADA"
+
+
+def test_sem_evidencia_nao_emite_achados() -> None:
+    saida = avaliar_medicamentos_condutas(_contrato("GD-06"), RecuperadorTeste([]))
+    assert saida.classificacao_parcial == "EVIDENCIA_INSUFICIENTE"
+    assert not (saida.medicamentos or saida.condutas_seguras or saida.sinais_de_alarme)
+
+
+def test_cenarios_com_indice_real() -> None:
+    diretorio = os.getenv("EVIDENCIA_MEDICAMENTOS_INDICE_TESTE")
+    if not diretorio:
+        pytest.skip(
+            "Configure EVIDENCIA_MEDICAMENTOS_INDICE_TESTE para testar o índice real."
+        )
+    recuperador = Recuperador(dir_vectorstore=Path(diretorio))
+    for n in range(6, 17):
+        _comparar_caso(f"GD-{n:02}", recuperador)

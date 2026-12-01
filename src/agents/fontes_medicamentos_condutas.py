@@ -21,6 +21,40 @@ FONTES: dict[str, tuple[FonteRegra, ...]] = {
             "b800741acb0d68314ff273e4f47f337442581d430d62f0fd4f6fba4e907a6747",
         ),
     ),
+    "dengue_cuidados": (
+        FonteRegra(
+            "ms-dengue-6ed-manejo-clinico-p29-c04",
+            "DOC-MS-PROTOCOLO-DENGUE",
+            "dengue",
+            "manejo_clinico",
+            "33aa2949c5042d6d9427d5bd5d7e72066a7291d4f32a2f59b2f51147a204840d",
+        ),
+    ),
+    "dengue_avaliacao": (
+        FonteRegra(
+            "ms-dengue-6ed-condutas-gerais-p26-c01",
+            "DOC-MS-PROTOCOLO-DENGUE",
+            "dengue",
+            "condutas_gerais",
+            "0b2c81af10bb32040d10b5ee751c55b093bfe34ea078bc3b9c97578ad15026a7",
+        ),
+    ),
+    "dengue_sinais": (
+        FonteRegra(
+            "ms-dengue-6ed-sinais-de-alarme-p13-c03",
+            "DOC-MS-PROTOCOLO-DENGUE",
+            "dengue",
+            "sinais_de_alarme",
+            "576748c1d3cfb541bbebdc6e9c8ef9df41d1823d5f9399d60c1f4eb461d44bc3",
+        ),
+        FonteRegra(
+            "ms-dengue-6ed-sinais-de-alarme-p56-c03",
+            "DOC-MS-PROTOCOLO-DENGUE",
+            "dengue",
+            "sinais_de_alarme",
+            "9270ec0e06ccb832687cd408013fb8d47642f5d230bac4f899971455695771e5",
+        ),
+    ),
     "dengue_analgesicos": (
         FonteRegra(
             "ms-dengue-6ed-manejo-clinico-p29-c02",
@@ -35,6 +69,33 @@ FONTES: dict[str, tuple[FonteRegra, ...]] = {
             "dengue",
             "manejo_clinico",
             "9114bbd27d50f5e3a80b504c9e97b2ae619aaed0b824615fe60f8e4f22f40cc8",
+        ),
+    ),
+    "malaria_diagnostico": (
+        FonteRegra(
+            "ms-malaria-3ed-manejo-clinico-p69-c01",
+            "DOC-MS-GUIA-MALARIA",
+            "malaria",
+            "manejo_clinico",
+            "a87e499df5ab3d840263d240e1ef5774abf067bf2b669d0c68e44845edb3abb2",
+        ),
+    ),
+    "malaria_sinais": (
+        FonteRegra(
+            "ms-malaria-3ed-sinais-de-alarme-p22-c03",
+            "DOC-MS-GUIA-MALARIA",
+            "malaria",
+            "sinais_de_alarme",
+            "bc40fa9f003f5f58b1710630c8fc0788aac2b5c28806e196175f12a71b179402",
+        ),
+    ),
+    "malaria_sinais_extra": (
+        FonteRegra(
+            "ms-malaria-3ed-sinais-de-alarme-p23-c01",
+            "DOC-MS-GUIA-MALARIA",
+            "malaria",
+            "sinais_de_alarme",
+            "d3dc15103c33f5b4f643b5c84b21857f4133127f34c4abc8a43f49d2b5395d8f",
         ),
     ),
     "ibuprofeno_restricao": (
