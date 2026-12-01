@@ -27,6 +27,8 @@ VACINAS: dict[str, str] = {
     "febre_amarela": "Febre amarela",
     "influenza": "Influenza (gripe)",
     "dengue": "Dengue",
+    "covid_19": "Covid-19",
+    "vsr": "Vírus sincicial respiratório (VSR)",
 }
 
 COMORBIDADES: dict[str, str] = {
