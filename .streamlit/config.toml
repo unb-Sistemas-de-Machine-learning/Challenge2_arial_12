@@ -2,7 +2,13 @@
 #
 # A cor principal (botões, interruptores e caixas marcadas) não pode repetir
 # as cores dos selos de risco: verde, laranja, vermelho, azul e cinza. Em
-# especial, o vermelho fica reservado ao "Alerta de risco grave". O modo claro
-# ou escuro não é fixado: a tela segue o tema de quem usa.
-[theme]
+# especial, o vermelho fica reservado ao "Alerta de risco grave".
+#
+# A cor é definida separadamente para o modo claro e para o escuro. Definir
+# só `[theme] primaryColor` cria um tema personalizado apenas claro e some com
+# o modo escuro; com as duas seções, a tela segue o tema de quem usa.
+[theme.light]
+primaryColor = "#0F766E"
+
+[theme.dark]
 primaryColor = "#0F766E"

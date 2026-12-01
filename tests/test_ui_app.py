@@ -160,11 +160,13 @@ def test_cor_principal_do_tema_nao_repete_cor_de_selo() -> None:
     config = tomllib.loads(
         (RAIZ / ".streamlit" / "config.toml").read_text(encoding="utf-8")
     )
-    cor_principal = config["theme"]["primaryColor"].upper()
-
-    # Cor padrão do Streamlit (vermelho), que confundiria com o alerta grave.
-    assert cor_principal != "#FF4B4B"
-    assert cor_principal == "#0F766E"
+    # Uma seção por modo: `[theme] primaryColor` sozinho some com o modo escuro.
+    assert "primaryColor" not in config["theme"]
+    for modo in ("light", "dark"):
+        cor_principal = config["theme"][modo]["primaryColor"].upper()
+        # Cor padrão do Streamlit (vermelho), que confundiria com o alerta grave.
+        assert cor_principal != "#FF4B4B"
+        assert cor_principal == "#0F766E"
 
 
 def test_consulta_continua_funcionando_com_previsualizacao_ligada(
