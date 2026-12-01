@@ -60,6 +60,17 @@ SELOS = {
 COR_SELO_DESCONHECIDO = "gray"
 ICONE_SELO_DESCONHECIDO = ":material/help:"
 
+# Status de cada item (vacina ou remédio): (nome exibido, selo equivalente).
+# O item usa a cor e o ícone do selo equivalente, a mesma regra da Seção 5.2
+# do contrato (`_CLASSIFICACAO_DO_STATUS` em src/agents/schemas.py).
+STATUS_DOS_ITENS = {
+    "INDICADA": ("Indicada", "INDICADA"),
+    "INDICADO": ("Indicado", "INDICADA"),
+    "CONTRAINDICADA": ("Contraindicada", "CONTRAINDICADA"),
+    "CONTRAINDICADO": ("Contraindicado", "CONTRAINDICADA"),
+    "AVALIAR_COM_MEDICO": ("Avaliar com médico", "ORIENTACAO_GERAL"),
+}
+
 
 def secao_perfil() -> dict:
     st.subheader("Seu perfil")
@@ -187,11 +198,115 @@ def exibir_selo(classificacao: str, resumo: str) -> None:
             st.write(resumo)
 
 
+def _texto(valor: object) -> str:
+    """O texto do campo, ou vazio se ele faltar ou vier com outro tipo."""
+    return valor.strip() if isinstance(valor, str) else ""
+
+
+def _textos(valor: object) -> list[str]:
+    """Os textos da lista, ignorando o campo se ele não for uma lista."""
+    if not isinstance(valor, list):
+        return []
+    return [texto for texto in map(_texto, valor) if texto]
+
+
+def _topicos(textos: list[str]) -> str:
+    return "\n".join(f"- {texto}" for texto in textos)
+
+
+def exibir_status(status: str) -> None:
+    """Etiqueta do status de um item, com a cor do selo equivalente."""
+    if status in STATUS_DOS_ITENS:
+        nome, selo = STATUS_DOS_ITENS[status]
+        _, cor, icone = SELOS[selo]
+    else:
+        nome, cor, icone = status, COR_SELO_DESCONHECIDO, ICONE_SELO_DESCONHECIDO
+    st.badge(nome, icon=icone, color=cor)
+
+
+def exibir_fontes(evidencia_ids: list[str]) -> None:
+    # Por enquanto só o código; o trecho oficial de cada fonte vem depois.
+    if evidencia_ids:
+        rotulo = "Fonte" if len(evidencia_ids) == 1 else "Fontes"
+        st.caption(f"{rotulo}: {', '.join(evidencia_ids)}")
+
+
+def exibir_vacinas(detalhamento: object) -> None:
+    """Bloco "Vacinas": as em dia e as pendentes, cada uma com seu status."""
+    if not isinstance(detalhamento, dict):
+        return
+    em_dia = _textos(detalhamento.get("vacinas_em_dia"))
+    pendentes = detalhamento.get("vacinas_pendentes")
+    # Ignora itens que não são objeto ou que vêm sem nada para mostrar.
+    pendentes = [
+        vacina
+        for vacina in (pendentes if isinstance(pendentes, list) else [])
+        if isinstance(vacina, dict)
+        and any(_texto(vacina.get(c)) for c in ("vacina", "status", "justificativa"))
+    ]
+    if not em_dia and not pendentes:
+        return
+
+    with st.container(border=True):
+        st.markdown("#### Vacinas")
+        if em_dia:
+            st.markdown(f"**Em dia:** {', '.join(em_dia)}")
+        if pendentes:
+            st.markdown("**Pendentes**")
+        for vacina in pendentes:
+            status = _texto(vacina.get("status"))
+            if status:
+                exibir_status(status)
+            nome = _texto(vacina.get("vacina"))
+            if nome:
+                st.markdown(f"**{nome}**")
+            justificativa = _texto(vacina.get("justificativa"))
+            if justificativa:
+                st.write(justificativa)
+            exibir_fontes(_textos(vacina.get("evidencia_ids")))
+
+
+def exibir_clinico(detalhamento: object) -> None:
+    """Bloco do remédio e das condutas, com os sinais de alarme à parte."""
+    if not isinstance(detalhamento, dict):
+        return
+    medicamento = _texto(detalhamento.get("medicamento_avaliado"))
+    status = _texto(detalhamento.get("status_uso"))
+    contexto = _texto(detalhamento.get("doenca_ou_condicao_contexto"))
+    condutas = _textos(detalhamento.get("condutas_seguras"))
+    sinais = _textos(detalhamento.get("sinais_de_alarme"))
+    if not any((medicamento, status, contexto, condutas, sinais)):
+        return
+
+    with st.container(border=True):
+        # Sem remédio avaliado (rota de condutas), o título fala só das condutas.
+        st.markdown("#### Remédio e condutas" if medicamento else "#### Condutas")
+        if status:
+            exibir_status(status)
+        if medicamento:
+            st.markdown(f"**{medicamento}**")
+        if contexto:
+            st.markdown(f"**Contexto:** {contexto}")
+        if condutas:
+            st.markdown("**O que fazer**")
+            st.markdown(_topicos(condutas))
+        if sinais:
+            st.markdown("**Sinais de alarme**")
+            st.markdown(_topicos(sinais))
+        exibir_fontes(_textos(detalhamento.get("evidencia_ids")))
+
+
 def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     st.divider()
     st.subheader("Resultado")
     classificacao = str(resposta.get("classificacao_risco") or "EVIDENCIA_INSUFICIENTE")
     exibir_selo(classificacao, resposta.get("resumo_decisao") or "")
+
+    # Sem evidência, sem recomendação (Seção 5.2, regra 1): mesmo que a resposta
+    # traga detalhamento por engano, o painel não o mostra.
+    if classificacao != "EVIDENCIA_INSUFICIENTE":
+        exibir_vacinas(resposta.get("detalhamento_vacinal"))
+        exibir_clinico(resposta.get("detalhamento_clinico_medicamentoso"))
 
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):

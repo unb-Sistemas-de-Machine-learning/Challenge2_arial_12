@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from src.agents.schemas import _CLASSIFICACAO_DO_STATUS
+
 RAIZ = Path(__file__).resolve().parents[1]
 APP = str(RAIZ / "src" / "ui" / "app.py")
 
@@ -167,6 +169,250 @@ def test_cor_principal_do_tema_nao_repete_cor_de_selo() -> None:
         # Cor padrão do Streamlit (vermelho), que confundiria com o alerta grave.
         assert cor_principal != "#FF4B4B"
         assert cor_principal == "#0F766E"
+
+
+# --- Recomendações em tópicos (subtask 4) ---
+
+ICONES = {
+    "green": ":material/check_circle:",
+    "orange": ":material/block:",
+    "red": ":material/emergency:",
+    "blue": ":material/info:",
+    "gray": ":material/help:",
+}
+
+
+def _etiqueta(nome: str, cor: str) -> str:
+    return f":{cor}-badge[{ICONES[cor]} {nome}]"
+
+
+# Etiquetas de cada exemplo, em ordem: o selo e depois o status de cada item.
+ETIQUETAS_DOS_EXEMPLOS = {
+    "INDICADA": [_etiqueta("Indicada", "green"), _etiqueta("Indicada", "green")],
+    "CONTRAINDICADA": [
+        _etiqueta("Contraindicada", "orange"),
+        _etiqueta("Indicada", "green"),
+        _etiqueta("Contraindicada", "orange"),
+    ],
+    "ALERTA_RISCO_GRAVE": [
+        _etiqueta("Alerta de risco grave", "red"),
+        _etiqueta("Avaliar com médico", "blue"),
+        _etiqueta("Contraindicado", "orange"),
+    ],
+    "ORIENTACAO_GERAL": [_etiqueta("Orientação geral", "blue")],
+    "EVIDENCIA_INSUFICIENTE": [_etiqueta("Evidência insuficiente", "gray")],
+}
+
+# Títulos dos blocos que cada exemplo mostra.
+BLOCOS_DOS_EXEMPLOS = {
+    "INDICADA": ["#### Vacinas"],
+    "CONTRAINDICADA": ["#### Vacinas"],
+    "ALERTA_RISCO_GRAVE": ["#### Vacinas", "#### Remédio e condutas"],
+    "ORIENTACAO_GERAL": ["#### Condutas"],
+    "EVIDENCIA_INSUFICIENTE": [],
+}
+
+TITULOS_DOS_BLOCOS = ("#### Vacinas", "#### Remédio e condutas", "#### Condutas")
+
+
+def _markdowns(app: AppTest) -> list[str]:
+    return [m.value for m in app.markdown]
+
+
+def _blocos(app: AppTest) -> list[str]:
+    return [m for m in _markdowns(app) if m in TITULOS_DOS_BLOCOS]
+
+
+def _consultar_com(monkeypatch: pytest.MonkeyPatch, resposta: dict) -> AppTest:
+    """Faz uma consulta em que a API falsa devolve a resposta dada."""
+    monkeypatch.setattr("src.ui.cliente.consultar", lambda payload: resposta)
+    app = _abrir(monkeypatch, previsualizacao=None)
+    app.text_area(key="relato").input("Tenho uma dúvida sobre vacinas.")
+    app.button[0].click().run()
+    assert not app.exception
+    return app
+
+
+@pytest.mark.parametrize("classificacao", list(SELOS_DOS_EXEMPLOS))
+def test_exemplo_mostra_os_blocos_e_o_status_de_cada_item(
+    app_previsualizacao: AppTest, classificacao: str
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value(classificacao).run()
+
+    assert not app.exception
+    assert _etiquetas(app) == ETIQUETAS_DOS_EXEMPLOS[classificacao]
+    assert _blocos(app) == BLOCOS_DOS_EXEMPLOS[classificacao]
+
+
+def test_alerta_grave_mostra_vacina_remedio_condutas_e_fontes(
+    app_previsualizacao: AppTest,
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value("ALERTA_RISCO_GRAVE").run()
+    textos = _markdowns(app)
+
+    assert "**Vacina fictícia C**" in textos
+    assert "**Medicamento fictício B**" in textos
+    assert "**Contexto:** Condição fictícia de teste" in textos
+    assert any("Justificativa fictícia de teste da vacina C." in t for t in textos)
+    fontes = [c.value for c in app.caption if c.value.startswith("Fonte")]
+    assert fontes == ["Fonte: EV-01", "Fonte: EV-02"]
+
+
+def test_sinais_de_alarme_ficam_sob_titulo_proprio(
+    app_previsualizacao: AppTest,
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value("ALERTA_RISCO_GRAVE").run()
+    textos = _markdowns(app)
+
+    condutas = textos[textos.index("**O que fazer**") + 1]
+    sinais = textos[textos.index("**Sinais de alarme**") + 1]
+    assert condutas == (
+        "- Texto fictício de teste da conduta 1.\n"
+        "- Texto fictício de teste da conduta 2."
+    )
+    assert sinais == (
+        "- Texto fictício de teste do sinal 1.\n- Texto fictício de teste do sinal 2."
+    )
+
+
+def test_orientacao_geral_mostra_condutas_sem_sinais_de_alarme(
+    app_previsualizacao: AppTest,
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value("ORIENTACAO_GERAL").run()
+    textos = _markdowns(app)
+
+    assert "**O que fazer**" in textos
+    assert "**Sinais de alarme**" not in textos
+
+
+@pytest.mark.parametrize("status", list(_CLASSIFICACAO_DO_STATUS))
+def test_cor_do_status_segue_a_regra_do_contrato(
+    monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "detalhamento_vacinal": {
+                "vacinas_pendentes": [{"vacina": "Vacina fictícia A", "status": status}]
+            },
+        },
+    )
+
+    _, cor_esperada = SELOS_DOS_EXEMPLOS[_CLASSIFICACAO_DO_STATUS[status]]
+    item = _etiquetas(app)[1]
+    assert item.startswith(f":{cor_esperada}-badge[")
+
+
+def test_status_fora_do_contrato_aparece_em_cinza(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "detalhamento_clinico_medicamentoso": {
+                "medicamento_avaliado": "Medicamento fictício A",
+                "status_uso": "VALOR_NOVO",
+            },
+        },
+    )
+
+    assert _etiquetas(app)[1] == _etiqueta("VALOR_NOVO", "gray")
+
+
+def test_evidencia_insuficiente_nunca_mostra_recomendacao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Guardrail: mesmo que a resposta traga detalhamento por engano.
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "EVIDENCIA_INSUFICIENTE",
+            "detalhamento_vacinal": {"vacinas_em_dia": ["Vacina fictícia Z"]},
+            "detalhamento_clinico_medicamentoso": {
+                "condutas_seguras": ["Texto fictício de teste da conduta 1."]
+            },
+        },
+    )
+
+    assert _blocos(app) == []
+
+
+# Uma resposta para cada linha da tabela "tela que não quebra" (diagrama 4.6).
+RESPOSTAS_INCOMPLETAS = {
+    "detalhamentos_nulos": {
+        "detalhamento_vacinal": None,
+        "detalhamento_clinico_medicamentoso": None,
+    },
+    "detalhamentos_ausentes": {},
+    "listas_vazias": {
+        "detalhamento_vacinal": {"vacinas_em_dia": [], "vacinas_pendentes": []},
+        "detalhamento_clinico_medicamentoso": {
+            "condutas_seguras": [],
+            "sinais_de_alarme": [],
+        },
+    },
+    "item_com_campo_faltando": {
+        "detalhamento_vacinal": {"vacinas_pendentes": [{}, {"vacina": None}]},
+        "detalhamento_clinico_medicamentoso": {"medicamento_avaliado": None},
+    },
+    "tipo_errado_no_detalhamento": {
+        "detalhamento_vacinal": "texto",
+        "detalhamento_clinico_medicamentoso": ["lista"],
+    },
+    "tipo_errado_nos_campos": {
+        "detalhamento_vacinal": {
+            "vacinas_em_dia": "texto",
+            "vacinas_pendentes": ["texto", 3],
+        },
+        "detalhamento_clinico_medicamentoso": {
+            "medicamento_avaliado": 3,
+            "status_uso": ["lista"],
+            "condutas_seguras": "texto",
+            "sinais_de_alarme": {"chave": "valor"},
+            "evidencia_ids": "EV-01",
+        },
+    },
+}
+
+
+@pytest.mark.parametrize("caso", list(RESPOSTAS_INCOMPLETAS))
+def test_resposta_incompleta_nao_quebra_nem_mostra_bloco_vazio(
+    monkeypatch: pytest.MonkeyPatch, caso: str
+) -> None:
+    resposta = {"classificacao_risco": "ORIENTACAO_GERAL"}
+    resposta.update(RESPOSTAS_INCOMPLETAS[caso])
+    app = _consultar_com(monkeypatch, resposta)
+
+    assert _tem_selo(app, "Orientação geral", "blue")
+    assert _blocos(app) == []
+    assert _etiquetas(app) == [_etiqueta("Orientação geral", "blue")]
+
+
+def test_remedio_sem_status_mostra_condutas_sem_etiqueta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "detalhamento_clinico_medicamentoso": {
+                "status_uso": None,
+                "condutas_seguras": ["Texto fictício de teste da conduta 1.", 3],
+                "sinais_de_alarme": "texto",
+            },
+        },
+    )
+
+    assert _blocos(app) == ["#### Condutas"]
+    assert "- Texto fictício de teste da conduta 1." in _markdowns(app)
+    assert "**Sinais de alarme**" not in _markdowns(app)
+    assert len(_etiquetas(app)) == 1
 
 
 def test_consulta_continua_funcionando_com_previsualizacao_ligada(
