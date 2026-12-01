@@ -8,20 +8,36 @@ from datetime import date, timedelta
 from typing import Protocol
 
 from src.agents.fontes_imunizacao import FONTES, FonteRegra
-from src.agents.normalizacao import chave, normalizar_vacina
+from src.agents.normalizacao import VACINAS_MVP, chave, normalizar_vacina
 from src.agents.schemas import (
+    AchadosTriagemVacinal,
+    ClassificacaoRisco,
+    ContratoRoteado,
     EvidenciaRecuperada,
     PerfilUsuario,
     PublicoAlvo,
+    SaidaTriagemVacinal,
     Secao,
     StatusVacina,
+    VacinaAvaliada,
     VacinaTomada,
+    maior_severidade,
 )
 from src.rag.recuperacao import FiltrosBusca, ResultadoBusca, TrechoRecuperado
 
-
+_AGENTE = "agente_triagem_vacinal"
+_ROTINA = (
+    "hepatite_b",
+    "dupla_adulto_dt",
+    "dtpa",
+    "influenza",
+    "covid_19",
+    "vsr",
+    "triplice_viral",
+    "febre_amarela",
+    "dengue",
+)
 _CRONICAS = {"hipertensao", "diabetes", "doenca_hepatica", "doenca_renal"}
-
 
 _CONSULTAS = {
     "dtpa": "Gestante: uma dose de dTpa a partir da 20ª semana em cada gravidez",
@@ -385,3 +401,121 @@ def _avaliar_adulto(
             buscar("covid"),
         )
     return None
+
+
+def avaliar_imunizacao(
+    contrato: ContratoRoteado,
+    recuperador: RecuperadorVacinal,
+    *,
+    hoje: date | None = None,
+) -> SaidaTriagemVacinal:
+    """Avalia o cartão ou as vacinas consultadas usando somente o RAG vacinal."""
+    entrada = contrato.entrada
+    perfil = entrada.perfil_usuario
+    rota = contrato.roteamento
+    if (
+        _AGENTE not in rota.agentes_alvo
+        or rota.rota_definida not in {"triagem_vacinal", "hibrida"}
+        or (perfil.faixa_etaria != "adulto" and not perfil.gestante)
+    ):
+        return SaidaTriagemVacinal(
+            classificacao_parcial="EVIDENCIA_INSUFICIENTE",
+            achados_estruturados=AchadosTriagemVacinal(
+                resumo_agente="A consulta está fora do recorte vacinal adulto/gestante."
+            ),
+        )
+
+    hoje = hoje or date.today()
+    publico: list[PublicoAlvo] = ["geral", "adulto"]
+    if perfil.gestante:
+        publico.append("gestante")
+    if perfil.lactante:
+        publico.append("lactante")
+
+    def buscar(regra: str) -> list[TrechoRecuperado]:
+        return _buscar_trechos(recuperador, regra, publico)
+
+    citadas = list(
+        dict.fromkeys(map(normalizar_vacina, rota.entidades_normalizadas.vacinas))
+    )
+    relato = chave(entrada.consulta.relato_textual)
+    revisao = not citadas or any(
+        termo in relato
+        for termo in ("quais_vacinas", "vacinas_pendentes", "atualizar_meu_cartao")
+    )
+    candidatas = list(dict.fromkeys([*(_ROTINA if revisao else ()), *citadas]))
+    if perfil.gestante and "dtpa" in candidatas and "dupla_adulto_dt" not in candidatas:
+        candidatas.append("dupla_adulto_dt")
+
+    historico = _historico_por_vacina(entrada.historico_vacinal)
+    avaliar = _avaliar_gestante if perfil.gestante else _avaliar_adulto
+    itens = []
+    em_dia = []
+    notas = []
+    sem_cobertura = []
+    por_chunk: dict[str, EvidenciaRecuperada] = {}
+    classificacoes: list[ClassificacaoRisco] = []
+    for vacina in candidatas:
+        consultada = vacina in citadas
+        if not consultada and vacina in (
+            {"febre_amarela", "dengue", "triplice_viral"}
+            if perfil.gestante
+            else {"dengue"}
+        ):
+            continue
+        resultado = (
+            avaliar(vacina, perfil, historico, buscar, hoje)
+            if vacina in VACINAS_MVP
+            else None
+        )
+        if resultado is None or not resultado.trechos:
+            if consultada or resultado is not None:
+                sem_cobertura.append(vacina)
+            continue
+        decisao = resultado.decisao
+        if not consultada and not decisao.em_dia and decisao.status is None:
+            continue
+        if vacina == "dupla_adulto_dt" and not (consultada or revisao):
+            if decisao.em_dia:
+                continue
+            # O esquema de dT é complementar quando a pergunta foi só sobre dTpa.
+            # Uma incerteza sobre dT não muda o selo da resposta específica.
+            decisao = _Decisao(decisao.texto)
+        decisao = _proteger_indicacao(vacina, perfil, decisao)
+        ids = _registrar_evidencias(resultado.trechos, por_chunk)
+        if decisao.em_dia:
+            em_dia.append(vacina)
+        if decisao.status:
+            itens.append(
+                VacinaAvaliada(
+                    vacina=vacina,
+                    status=decisao.status,
+                    justificativa=decisao.texto,
+                    evidencia_ids=ids,
+                )
+            )
+            classificacoes.append(
+                "ORIENTACAO_GERAL"
+                if decisao.status == "AVALIAR_COM_MEDICO"
+                else decisao.status
+            )
+        elif consultada or decisao.em_dia or vacina == "dupla_adulto_dt":
+            notas.append(f"{vacina}: {decisao.texto} [{', '.join(ids)}]")
+
+    if sem_cobertura:
+        notas.append(f"Evidência insuficiente para: {', '.join(sem_cobertura)}.")
+    if not por_chunk:
+        notas.append("Leve o cartão à unidade de saúde para avaliação.")
+    selo = maior_severidade(
+        classificacoes or (["ORIENTACAO_GERAL"] if por_chunk else [])
+    )
+    return SaidaTriagemVacinal(
+        classificacao_parcial=selo,
+        achados_estruturados=AchadosTriagemVacinal(
+            vacinas_em_dia=em_dia,
+            vacinas_pendentes=itens,
+            resumo_agente=" ".join(notas)
+            or "Confira os achados e as evidências do calendário.",
+        ),
+        evidencias_recuperadas=list(por_chunk.values()),
+    )
