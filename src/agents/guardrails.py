@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -35,11 +35,14 @@ from src.agents.schemas import (
     DetalhamentoClinico,
     DetalhamentoVacinal,
     EvidenciaRecuperada,
+    MedicamentoAvaliado,
     MetadadosExecucao,
+    OrientacaoCitada,
     RotaAcionada,
     SaidaConsulta,
     SaidaMedicamentosCondutas,
     SaidaTriagemVacinal,
+    VacinaAvaliada,
     maior_severidade,
 )
 
@@ -209,17 +212,16 @@ def _montar_resposta(
         if isinstance(saida, SaidaTriagemVacinal):
             vacinal = DetalhamentoVacinal(
                 vacinas_em_dia=achados.vacinas_em_dia,
-                vacinas_pendentes=[
-                    vacina.model_copy(
-                        update={"evidencia_ids": renomear(vacina.evidencia_ids)}
-                    )
-                    for vacina in achados.vacinas_pendentes
-                ],
+                vacinas_pendentes=_renumerar(achados.vacinas_pendentes, renomear),
             )
         else:
             clinico = DetalhamentoClinico(
-                **achados.model_dump(exclude={"resumo_agente", "evidencia_ids"}),
-                evidencia_ids=renomear(achados.evidencia_ids),
+                doenca_ou_condicao_contexto=achados.doenca_ou_condicao_contexto,
+                medicamentos_avaliados=_renumerar(
+                    achados.medicamentos_avaliados, renomear
+                ),
+                condutas_seguras=_renumerar(achados.condutas_seguras, renomear),
+                sinais_de_alarme=_renumerar(achados.sinais_de_alarme, renomear),
             )
 
     return SaidaConsulta(
@@ -235,6 +237,16 @@ def _montar_resposta(
         disclaimer_medico=DISCLAIMER_PADRAO,
         metadados_execucao=metadados,
     )
+
+
+def _renumerar[Item: (VacinaAvaliada, MedicamentoAvaliado, OrientacaoCitada)](
+    itens: Sequence[Item], renomear: Callable[[Sequence[str]], list[str]]
+) -> list[Item]:
+    """Troca os ``evidencia_ids`` locais de cada item pelos IDs da resposta."""
+    return [
+        item.model_copy(update={"evidencia_ids": renomear(item.evidencia_ids)})
+        for item in itens
+    ]
 
 
 def _trechos_acima_do_limiar(

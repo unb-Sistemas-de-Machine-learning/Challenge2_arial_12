@@ -77,13 +77,13 @@ Espelha os limites já usados pela interface (`src/ui/contrato.py`), sem importa
 
 **Achados da Triagem Vacinal** (`AchadosTriagemVacinal`): `vacinas_em_dia`, `vacinas_pendentes[]` (cada item com `vacina`, `status` ∈ `INDICADA`/`CONTRAINDICADA`/`AVALIAR_COM_MEDICO`, `justificativa` e ao menos um `evidencia_id`) e `resumo_agente`.
 
-**Achados de Medicamentos e Condutas** (`AchadosMedicamentosCondutas`): `medicamento_avaliado`, `doenca_ou_condicao_contexto`, `status_uso` ∈ `INDICADO`/`CONTRAINDICADO`/`AVALIAR_COM_MEDICO` (vem junto com o medicamento, ou ambos nulos), `condutas_seguras`, `sinais_de_alarme`, `evidencia_ids` e `resumo_agente`.
+**Achados de Medicamentos e Condutas** (`AchadosMedicamentosCondutas`): `medicamentos_avaliados[]` (cada item com `medicamento`, `status` ∈ `INDICADO`/`CONTRAINDICADO`/`AVALIAR_COM_MEDICO`, `justificativa` e ao menos um `evidencia_id`), `doenca_ou_condicao_contexto`, `condutas_seguras[]` e `sinais_de_alarme[]` (cada item com `texto` e ao menos um `evidencia_id`) e `resumo_agente`. Toda orientação carrega a própria fonte.
 
 ### 2.4. *Guardrails* já embutidos nos schemas
 
 Os validadores antecipam, na saída de cada agente, as invariantes da Seção 5.2 do contrato (a `#19` aplica a versão final na API, ver [Seção 5](#5-guardrails-de-saída-19)):
 
-1. **Zero Evidence, Zero Recommendation:** classificação diferente de `EVIDENCIA_INSUFICIENTE` exige ao menos uma evidência; `EVIDENCIA_INSUFICIENTE` não pode trazer vacina classificada, `status_uso` nem condutas.
+1. **Zero Evidence, Zero Recommendation:** classificação diferente de `EVIDENCIA_INSUFICIENTE` exige ao menos uma evidência; `EVIDENCIA_INSUFICIENTE` não pode trazer vacina classificada, medicamento avaliado, conduta nem sinal de alarme.
 2. **Rastreabilidade:** todo `evidencia_id` citado nos achados precisa existir em `evidencias_recuperadas`; IDs não se repetem.
 3. **Precedência de severidade:** `classificacao_parcial` nunca é menos grave que os itens (`maior_severidade()`: `ALERTA_RISCO_GRAVE` > `CONTRAINDICADA` > `ORIENTACAO_GERAL` > `INDICADA`; `AVALIAR_COM_MEDICO` conta como `ORIENTACAO_GERAL`).
 4. **Fonte oficial brasileira:** `orgao_emissor` só aceita `ANVISA` ou `MINISTERIO_DA_SAUDE`.
@@ -250,7 +250,7 @@ Cada execução gera uma linha de log JSON (`guardrails_aprovado` ou `guardrails
 
 * `EVIDENCIA_INSUFICIENTE` exige rota `evidencia_insuficiente` ou `fora_de_escopo`, sem detalhamentos nem evidências; essas duas rotas só aceitam `EVIDENCIA_INSUFICIENTE`;
 * qualquer outro selo exige ao menos uma evidência e um detalhamento compatível com a rota;
-* todo `evidencia_id` citado existe em `evidencias_oficiais`, e `status_uso`/`condutas_seguras` exigem `evidencia_ids` no detalhamento clínico;
+* todo `evidencia_id` citado existe em `evidencias_oficiais`, e cada medicamento, conduta e sinal de alarme do detalhamento clínico cita ao menos uma evidência;
 * `classificacao_risco` nunca é menos grave que os itens avaliados;
 * `disclaimer_medico` não pode ser vazio.
 
