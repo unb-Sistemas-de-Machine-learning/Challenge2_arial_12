@@ -390,22 +390,52 @@ class SaidaTriagemVacinal(_EnvelopeEspecialista):
         return bool(self.achados_estruturados.vacinas_pendentes)
 
 
-class AchadosMedicamentosCondutas(_Modelo):
-    medicamento_avaliado: str | None = None
-    doenca_ou_condicao_contexto: str | None = None
-    status_uso: StatusUso | None = None
-    condutas_seguras: list[str] = Field(default_factory=list)
-    sinais_de_alarme: list[str] = Field(default_factory=list)
-    evidencia_ids: list[str] = Field(default_factory=list)
-    resumo_agente: TextoNaoVazio
+class MedicamentoAvaliado(_Modelo):
+    medicamento: TextoNaoVazio
+    status: StatusUso
+    justificativa: TextoNaoVazio
+    evidencia_ids: list[str] = Field(min_length=1)
 
-    @model_validator(mode="after")
-    def _status_exige_medicamento(self) -> AchadosMedicamentosCondutas:
-        if (self.status_uso is None) != (self.medicamento_avaliado is None):
-            raise ValueError(
-                "medicamento_avaliado e status_uso devem vir juntos (ou ambos nulos)."
-            )
-        return self
+
+class OrientacaoCitada(_Modelo):
+    """Conduta ou sinal de alarme, sempre com os trechos oficiais que o sustentam."""
+
+    texto: TextoNaoVazio
+    evidencia_ids: list[str] = Field(min_length=1)
+
+
+class _ItensClinicos(_Modelo):
+    """Itens do agente de medicamentos, cada um com as próprias evidências."""
+
+    medicamentos_avaliados: list[MedicamentoAvaliado] = Field(
+        default_factory=list,
+        description="Cada medicamento consultado, com status e evidências.",
+    )
+    doenca_ou_condicao_contexto: str | None = None
+    condutas_seguras: list[OrientacaoCitada] = Field(default_factory=list)
+    sinais_de_alarme: list[OrientacaoCitada] = Field(default_factory=list)
+
+    def ids_citados(self) -> set[str]:
+        itens = [
+            *self.medicamentos_avaliados,
+            *self.condutas_seguras,
+            *self.sinais_de_alarme,
+        ]
+        return {ev for item in itens for ev in item.evidencia_ids}
+
+    def classificacoes(self) -> list[str]:
+        return [_CLASSIFICACAO_DO_STATUS[m.status] for m in self.medicamentos_avaliados]
+
+    def tem_orientacao(self) -> bool:
+        return bool(
+            self.medicamentos_avaliados
+            or self.condutas_seguras
+            or self.sinais_de_alarme
+        )
+
+
+class AchadosMedicamentosCondutas(_ItensClinicos):
+    resumo_agente: TextoNaoVazio
 
 
 class SaidaMedicamentosCondutas(_EnvelopeEspecialista):
@@ -417,15 +447,13 @@ class SaidaMedicamentosCondutas(_EnvelopeEspecialista):
     achados_estruturados: AchadosMedicamentosCondutas
 
     def _ids_citados(self) -> set[str]:
-        return set(self.achados_estruturados.evidencia_ids)
+        return self.achados_estruturados.ids_citados()
 
     def _classificacoes_dos_itens(self) -> list[str]:
-        status = self.achados_estruturados.status_uso
-        return [_CLASSIFICACAO_DO_STATUS[status]] if status else []
+        return self.achados_estruturados.classificacoes()
 
     def _tem_recomendacao(self) -> bool:
-        achados = self.achados_estruturados
-        return achados.status_uso is not None or bool(achados.condutas_seguras)
+        return self.achados_estruturados.tem_orientacao()
 
 
 # --- Resposta consolidada da API (Seção 5, issue #19) -----------------------
@@ -443,26 +471,8 @@ class DetalhamentoVacinal(_Modelo):
     vacinas_pendentes: list[VacinaAvaliada] = Field(default_factory=list)
 
 
-class DetalhamentoClinico(_Modelo):
-    medicamento_avaliado: str | None = None
-    doenca_ou_condicao_contexto: str | None = None
-    status_uso: StatusUso | None = None
-    condutas_seguras: list[str] = Field(default_factory=list)
-    sinais_de_alarme: list[str] = Field(default_factory=list)
-    evidencia_ids: list[str] = Field(
-        default_factory=list,
-        description="Evidências que sustentam status_uso e condutas_seguras.",
-    )
-
-    @model_validator(mode="after")
-    def _recomendacao_cita_fonte(self) -> DetalhamentoClinico:
-        if (self.status_uso is None) != (self.medicamento_avaliado is None):
-            raise ValueError(
-                "medicamento_avaliado e status_uso devem vir juntos (ou ambos nulos)."
-            )
-        if (self.status_uso or self.condutas_seguras) and not self.evidencia_ids:
-            raise ValueError("status_uso e condutas_seguras exigem evidencia_ids.")
-        return self
+class DetalhamentoClinico(_ItensClinicos):
+    """Bloco clínico da resposta final; cada item cita as próprias evidências."""
 
 
 class MetadadosExecucao(_Modelo):
@@ -552,9 +562,8 @@ class SaidaConsulta(_Modelo):
                 citados.update(vacina.evidencia_ids)
                 classificacoes.append(_CLASSIFICACAO_DO_STATUS[vacina.status])
         if clinico is not None:
-            citados.update(clinico.evidencia_ids)
-            if clinico.status_uso:
-                classificacoes.append(_CLASSIFICACAO_DO_STATUS[clinico.status_uso])
+            citados.update(clinico.ids_citados())
+            classificacoes.extend(clinico.classificacoes())
         faltando = citados - set(ids)
         if faltando:
             raise ValueError(f"evidencia_ids sem evidência correspondente: {faltando}.")

@@ -157,12 +157,22 @@ def evidencias_de(resultado: ResultadoBusca) -> list[dict]:
 def saida_medicamentos(evidencias: list[dict] | None = None, **achados) -> dict:
     evidencias = evidencias_de(busca_dengue()) if evidencias is None else evidencias
     padrao = {
-        "medicamento_avaliado": "Ibuprofeno",
+        "medicamentos_avaliados": [
+            {
+                "medicamento": "Ibuprofeno",
+                "status": "CONTRAINDICADO",
+                "justificativa": "Contraindicado na suspeita de dengue.",
+                "evidencia_ids": ["EV-01"],
+            }
+        ],
         "doenca_ou_condicao_contexto": "Suspeita de dengue",
-        "status_uso": "CONTRAINDICADO",
-        "condutas_seguras": ["Não usar anti-inflamatórios.", "Hidratação oral."],
-        "sinais_de_alarme": ["Sangramento de mucosas"],
-        "evidencia_ids": [e["evidencia_id"] for e in evidencias],
+        "condutas_seguras": [
+            {"texto": "Não usar anti-inflamatórios.", "evidencia_ids": ["EV-01"]},
+            {"texto": "Hidratação oral.", "evidencia_ids": ["EV-02"]},
+        ],
+        "sinais_de_alarme": [
+            {"texto": "Sangramento de mucosas", "evidencia_ids": ["EV-01"]}
+        ],
         "resumo_agente": "Não tome ibuprofeno com suspeita de dengue.",
     }
     return {
@@ -234,8 +244,11 @@ def test_consolida_resposta_com_evidencia_e_disclaimer():
         "agente_medicamentos_condutas",
     ]
     clinico = resposta.detalhamento_clinico_medicamentoso
-    assert clinico.status_uso == "CONTRAINDICADO"
-    assert clinico.evidencia_ids == ["EV-01", "EV-02"]
+    assert [m.status for m in clinico.medicamentos_avaliados] == ["CONTRAINDICADO"]
+    assert [c.evidencia_ids for c in clinico.condutas_seguras] == [
+        ["EV-01"],
+        ["EV-02"],
+    ]
     assert [e.trecho_literal for e in resposta.evidencias_oficiais] == [
         TRECHO_AINES,
         TRECHO_HIDRATACAO,
@@ -257,13 +270,18 @@ def test_rota_hibrida_usa_maior_severidade_e_renumera_evidencias():
     assert ids == ["EV-01", "EV-02", "EV-03", "EV-04"]
     vacinas = resposta.detalhamento_vacinal.vacinas_pendentes
     assert [v.evidencia_ids for v in vacinas] == [["EV-01"], ["EV-02"]]
-    # Os dois agentes receberam EV-01/EV-02; o médico passa a citar EV-03/EV-04.
-    assert resposta.detalhamento_clinico_medicamentoso.evidencia_ids == [
-        "EV-03",
-        "EV-04",
+    # Os dois agentes receberam EV-01/EV-02; o médico passa a citar EV-03/EV-04,
+    # item por item, e cada item continua apontando para o mesmo trecho.
+    clinico = resposta.detalhamento_clinico_medicamentoso
+    assert clinico.medicamentos_avaliados[0].evidencia_ids == ["EV-03"]
+    assert [c.evidencia_ids for c in clinico.condutas_seguras] == [
+        ["EV-03"],
+        ["EV-04"],
     ]
+    assert clinico.sinais_de_alarme[0].evidencia_ids == ["EV-03"]
     por_id = {e.evidencia_id: e for e in resposta.evidencias_oficiais}
     assert por_id["EV-03"].chunk_id == "ms-dengue-aines"
+    assert por_id["EV-04"].chunk_id == "ms-dengue-hidratacao"
 
 
 def test_vacina_indicada_e_contraindicada_resulta_em_contraindicada():
@@ -370,11 +388,11 @@ def test_bloqueia_chunk_que_o_rag_nao_recuperou():
     assert_abstinencia(resposta)
 
 
-def test_bloqueia_condutas_sem_evidencia_citada():
-    saida = saida_medicamentos(
-        medicamento_avaliado=None, status_uso=None, evidencia_ids=[]
-    )
+@pytest.mark.parametrize("campo", ["condutas_seguras", "sinais_de_alarme"])
+def test_bloqueia_orientacao_sem_evidencia_citada(campo):
+    saida = saida_medicamentos(medicamentos_avaliados=[])
     saida["classificacao_parcial"] = "ORIENTACAO_GERAL"
+    saida["achados_estruturados"][campo][0]["evidencia_ids"] = []
     resposta = aplicar_guardrails(
         contrato("condutas_doenca"), [busca_dengue()], [saida]
     )
@@ -535,8 +553,19 @@ def test_schema_recusa_recomendacao_sem_evidencia():
 
 def test_schema_recusa_citacao_inexistente():
     dados = resposta_valida()
-    dados["detalhamento_clinico_medicamentoso"]["evidencia_ids"] = ["EV-09"]
+    clinico = dados["detalhamento_clinico_medicamentoso"]
+    clinico["sinais_de_alarme"][0]["evidencia_ids"] = ["EV-09"]
     with pytest.raises(ValidationError, match="EV-09"):
+        SaidaConsulta.model_validate(dados)
+
+
+@pytest.mark.parametrize(
+    "campo", ["medicamentos_avaliados", "condutas_seguras", "sinais_de_alarme"]
+)
+def test_schema_recusa_item_clinico_sem_evidencia(campo):
+    dados = resposta_valida()
+    dados["detalhamento_clinico_medicamentoso"][campo][0]["evidencia_ids"] = []
+    with pytest.raises(ValidationError, match="evidencia_ids"):
         SaidaConsulta.model_validate(dados)
 
 
