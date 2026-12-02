@@ -1,11 +1,17 @@
 import json
 import os
+import uuid
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
 
 from src.agents.fontes_medicamentos_condutas import FONTES
-from src.agents.medicamentos_condutas import avaliar_medicamentos_condutas
+from src.agents.guardrails import MENSAGEM_ABSTINENCIA, aplicar_guardrails
+from src.agents.medicamentos_condutas import (
+    avaliar_medicamentos_condutas,
+    responder_medicamentos_condutas,
+)
 from src.agents.normalizacao import normalizar_medicamento
 from src.agents.schemas import ContratoRoteado
 from src.rag import config
@@ -83,7 +89,9 @@ class RecuperadorTeste:
         )
 
 
-def _contrato(caso_id: str, *, relato: str | None = None) -> ContratoRoteado:
+def _contrato(
+    caso_id: str, *, relato: str | None = None, request_id: str = "teste"
+) -> ContratoRoteado:
     caso = _CASOS[caso_id]
     consulta = dict(caso["entrada"]["consulta"])
     if relato is not None:
@@ -94,10 +102,10 @@ def _contrato(caso_id: str, *, relato: str | None = None) -> ContratoRoteado:
     agentes = caso["gabarito"]["agentes_esperados"]
     return ContratoRoteado.model_validate(
         {
-            "request_id": "teste",
+            "request_id": request_id,
             "entrada": {**caso["entrada"], "consulta": consulta},
             "roteamento": {
-                "request_id": "teste",
+                "request_id": request_id,
                 "rota_definida": rota,
                 "agentes_alvo": agentes,
                 "entidades_normalizadas": {
@@ -229,3 +237,107 @@ def test_cenarios_com_indice_real() -> None:
     recuperador = Recuperador(dir_vectorstore=Path(diretorio))
     for n in range(6, 17):
         _comparar_caso(f"GD-{n:02}", recuperador)
+
+
+# --- Critério 3: saída no schema, cada orientação ligada ao seu trecho -------
+
+_CASOS_GOLDEN = [f"GD-{n:02}" for n in range(6, 18)]
+_HASH_POR_CHUNK = {f.chunk_id: f.hash_texto for g in FONTES.values() for f in g}
+
+
+class RecuperadorQueGuarda(RecuperadorTeste):
+    """Guarda as buscas feitas, para entregá-las aos guardrails."""
+
+    def __init__(self, trechos: list[TrechoRecuperado]) -> None:
+        super().__init__(trechos)
+        self.buscas: list[ResultadoBusca] = []
+
+    def buscar(
+        self, query: str, *, filtros: FiltrosBusca, k: int | None = None
+    ) -> ResultadoBusca:
+        resultado = super().buscar(query, filtros=filtros, k=k)
+        self.buscas.append(resultado)
+        return resultado
+
+
+def _itens(achados) -> list:
+    return [
+        *achados.medicamentos_avaliados,
+        *achados.condutas_seguras,
+        *achados.sinais_de_alarme,
+    ]
+
+
+@pytest.mark.parametrize("caso_id", _CASOS_GOLDEN)
+def test_saida_liga_cada_orientacao_a_uma_evidencia(caso_id, trechos_oficiais):
+    saida = responder_medicamentos_condutas(
+        _contrato(caso_id), RecuperadorTeste(trechos_oficiais)
+    )
+    gabarito = _CASOS[caso_id]["gabarito"]
+    assert saida.classificacao_parcial == gabarito["classificacao_risco_esperada"]
+    achados = saida.achados_estruturados
+    assert {m.medicamento: m.status for m in achados.medicamentos_avaliados} == {
+        item["item"]: item["status"] for item in gabarito["status_por_item"]
+    }
+    ids = {e.evidencia_id for e in saida.evidencias_recuperadas}
+    for item in _itens(achados):
+        assert item.evidencia_ids
+        assert set(item.evidencia_ids) <= ids
+    # Nenhuma evidência sobra sem orientação que a cite.
+    assert {ev for item in _itens(achados) for ev in item.evidencia_ids} == ids
+
+
+@pytest.mark.parametrize("caso_id", _CASOS_GOLDEN)
+def test_evidencia_e_o_trecho_literal_conferido(caso_id, trechos_oficiais):
+    saida = responder_medicamentos_condutas(
+        _contrato(caso_id), RecuperadorTeste(trechos_oficiais)
+    )
+    for evidencia in saida.evidencias_recuperadas:
+        texto = " ".join(evidencia.trecho_literal.split()).encode("utf-8")
+        assert sha256(texto).hexdigest() == _HASH_POR_CHUNK[evidencia.chunk_id]
+
+
+@pytest.mark.parametrize("caso_id", _CASOS_GOLDEN)
+def test_saida_passa_pelos_guardrails(caso_id, trechos_oficiais):
+    contrato = _contrato(caso_id, request_id=str(uuid.uuid4()))
+    recuperador = RecuperadorQueGuarda(trechos_oficiais)
+    saida = responder_medicamentos_condutas(contrato, recuperador)
+    resposta = aplicar_guardrails(contrato, recuperador.buscas, [saida])
+
+    if saida.classificacao_parcial == "EVIDENCIA_INSUFICIENTE":
+        assert resposta.resumo_decisao == MENSAGEM_ABSTINENCIA
+        return
+    assert resposta.resumo_decisao != MENSAGEM_ABSTINENCIA
+    assert resposta.classificacao_risco == saida.classificacao_parcial
+    clinico = resposta.detalhamento_clinico_medicamentoso
+    por_id = {e.evidencia_id: e for e in resposta.evidencias_oficiais}
+    locais = {e.evidencia_id: e for e in saida.evidencias_recuperadas}
+    for final, local in zip(
+        _itens(clinico), _itens(saida.achados_estruturados), strict=True
+    ):
+        # Renumerado ou não, cada item aponta para os mesmos trechos.
+        assert final.evidencia_ids
+        assert [por_id[i].chunk_id for i in final.evidencia_ids] == [
+            locais[i].chunk_id for i in local.evidencia_ids
+        ]
+
+
+def test_saida_sem_evidencia_fica_vazia() -> None:
+    saida = responder_medicamentos_condutas(_contrato("GD-06"), RecuperadorTeste([]))
+    assert saida.classificacao_parcial == "EVIDENCIA_INSUFICIENTE"
+    assert not saida.achados_estruturados.tem_orientacao()
+    assert saida.evidencias_recuperadas == []
+    # Sem nenhum trecho, o agente do Bruno não registra a doença avaliada.
+    assert saida.achados_estruturados.doenca_ou_condicao_contexto is None
+
+
+def test_mesmo_trecho_recebe_o_mesmo_codigo(trechos_oficiais) -> None:
+    saida = responder_medicamentos_condutas(
+        _contrato("GD-13"), RecuperadorTeste(trechos_oficiais)
+    )
+    sinais = saida.achados_estruturados.sinais_de_alarme
+    # Os sinais da mesma regra saem do mesmo trecho do protocolo.
+    assert len(sinais) > 1
+    assert len({tuple(s.evidencia_ids) for s in sinais}) == 1
+    ids = [e.evidencia_id for e in saida.evidencias_recuperadas]
+    assert len(ids) == len(set(ids))

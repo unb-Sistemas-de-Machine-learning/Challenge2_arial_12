@@ -1,4 +1,11 @@
-"""Critérios 1 e 2 da triagem clínica. A saída interna alimenta o critério 3."""
+"""Agente de medicamentos e condutas em doenças (issue #16).
+
+``avaliar_medicamentos_condutas`` decide (critérios 1 e 2) e devolve o resultado
+interno, com os trechos que sustentam cada orientação.
+``responder_medicamentos_condutas`` monta a saída do agente no schema do contrato
+(critério 3): cada medicamento, conduta e sinal de alarme cita os próprios
+trechos oficiais (EV-xx).
+"""
 
 from __future__ import annotations
 
@@ -7,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from src.agents.citacoes import RegistroDeEvidencias
 from src.agents.fontes_medicamentos_condutas import FONTES
 from src.agents.normalizacao import (
     chave,
@@ -15,9 +23,13 @@ from src.agents.normalizacao import (
     unir,
 )
 from src.agents.schemas import (
+    AchadosMedicamentosCondutas,
     ClassificacaoRisco,
     ContratoRoteado,
+    MedicamentoAvaliado,
+    OrientacaoCitada,
     PublicoAlvo,
+    SaidaMedicamentosCondutas,
     StatusUso,
     maior_severidade,
 )
@@ -453,4 +465,45 @@ def avaliar_medicamentos_condutas(
         trechos_recuperados=tuple(
             t for k, t in buscar.trechos.items() if k in ids_usados
         ),
+    )
+
+
+def responder_medicamentos_condutas(
+    contrato: ContratoRoteado, recuperador: RecuperadorMedicamentos
+) -> SaidaMedicamentosCondutas:
+    """Saída do agente no schema, com cada orientação ligada aos seus trechos."""
+    resultado = avaliar_medicamentos_condutas(contrato, recuperador)
+    trechos = {trecho.chunk_id: trecho for trecho in resultado.trechos_recuperados}
+    registro = RegistroDeEvidencias()
+
+    def citar(achado: AchadoClinico) -> list[str]:
+        # Um chunk citado fora de trechos_recuperados é defeito do agente:
+        # o KeyError impede que a orientação saia sem o trecho.
+        return registro.citar_todos(trechos[id_] for id_ in achado.chunk_ids)
+
+    def orientacoes(achados: tuple[AchadoClinico, ...]) -> list[OrientacaoCitada]:
+        return [
+            OrientacaoCitada(texto=a.texto, evidencia_ids=citar(a)) for a in achados
+        ]
+
+    medicamentos = [
+        MedicamentoAvaliado(
+            medicamento=avaliacao.medicamento,
+            status=avaliacao.status,
+            justificativa=avaliacao.achado.texto,
+            evidencia_ids=citar(avaliacao.achado),
+        )
+        for avaliacao in resultado.medicamentos
+    ]
+    achados = AchadosMedicamentosCondutas(
+        medicamentos_avaliados=medicamentos,
+        doenca_ou_condicao_contexto=", ".join(resultado.doencas_avaliadas) or None,
+        condutas_seguras=orientacoes(resultado.condutas_seguras),
+        sinais_de_alarme=orientacoes(resultado.sinais_de_alarme),
+        resumo_agente=resultado.resumo_agente,
+    )
+    return SaidaMedicamentosCondutas(
+        classificacao_parcial=resultado.classificacao_parcial,
+        achados_estruturados=achados,
+        evidencias_recuperadas=registro.evidencias,
     )
