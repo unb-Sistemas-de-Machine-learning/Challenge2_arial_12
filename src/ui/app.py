@@ -5,7 +5,8 @@ Executar na raiz do repositório:
     uv run streamlit run src/ui/app.py
 
 Sem a variável ``EVIDENCIA_API_URL``, a interface roda em modo demonstração.
-O painel completo de resposta (selo, evidências e condutas) é a issue #17.
+O painel de resposta (issue #17) mostra o selo de risco, as recomendações em
+tópicos, a evidência oficial e o aviso médico, conforme a Seção 5 do contrato.
 """
 
 from __future__ import annotations
