@@ -5,6 +5,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.agents.schemas import _CLASSIFICACAO_DO_STATUS
+from src.ui.cliente import DISCLAIMER_PADRAO
 
 RAIZ = Path(__file__).resolve().parents[1]
 APP = str(RAIZ / "src" / "ui" / "app.py")
@@ -548,6 +549,73 @@ def test_evidencia_insuficiente_nao_mostra_evidencia(
     )
 
     assert _blocos_de_evidencia(app) == []
+
+
+# --- Aviso médico (subtask 6) ---
+
+AVISO_DA_API = "Aviso fictício de teste vindo da API."
+
+
+def _avisos_medicos(app: AppTest) -> list[str]:
+    """Caixas de aviso médico (st.warning) junto ao resultado."""
+    return [
+        aviso.value
+        for aviso in app.warning
+        if aviso.icon == ":material/medical_information:"
+    ]
+
+
+@pytest.mark.parametrize("classificacao", list(SELOS_DOS_EXEMPLOS))
+def test_todo_exemplo_mostra_o_aviso_oficial_em_destaque(
+    app_previsualizacao: AppTest, classificacao: str
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value(classificacao).run()
+
+    assert _avisos_medicos(app) == [DISCLAIMER_PADRAO]
+
+
+def test_consulta_em_modo_demonstracao_mostra_o_aviso(app: AppTest) -> None:
+    app.text_area(key="relato").input("Tenho uma dúvida sobre vacinas.")
+    app.button[0].click().run()
+
+    assert _avisos_medicos(app) == [DISCLAIMER_PADRAO]
+
+
+def test_aviso_da_api_tem_prioridade(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {"classificacao_risco": "ORIENTACAO_GERAL", "disclaimer_medico": AVISO_DA_API},
+    )
+
+    assert _avisos_medicos(app) == [AVISO_DA_API]
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        {},
+        {"disclaimer_medico": None},
+        {"disclaimer_medico": ""},
+        {"disclaimer_medico": "   "},
+        {"disclaimer_medico": ["lista"]},
+    ],
+    ids=["ausente", "nulo", "vazio", "em_branco", "tipo_errado"],
+)
+def test_sem_aviso_da_api_mostra_o_oficial(
+    monkeypatch: pytest.MonkeyPatch, resposta: dict
+) -> None:
+    app = _consultar_com(
+        monkeypatch, {"classificacao_risco": "EVIDENCIA_INSUFICIENTE", **resposta}
+    )
+
+    assert _avisos_medicos(app) == [DISCLAIMER_PADRAO]
+
+
+def test_rodape_mostra_o_aviso_antes_da_consulta(app: AppTest) -> None:
+    assert "resultado" not in app.session_state
+    assert not _avisos_medicos(app)
+    assert DISCLAIMER_PADRAO in [c.value for c in app.caption]
 
 
 def test_consulta_continua_funcionando_com_previsualizacao_ligada(

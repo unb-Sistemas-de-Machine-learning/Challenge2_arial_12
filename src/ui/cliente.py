@@ -16,11 +16,14 @@ VARIAVEL_URL_API = "EVIDENCIA_API_URL"
 ROTA_CONSULTAR = "/api/v1/consultar"
 TIMEOUT_SEGUNDOS = 90
 
+# Texto oficial do aviso médico: docs/governanca/riscos-vies-etica-lgpd.md,
+# seção 3.3. Um teste confere que os dois continuam iguais.
 DISCLAIMER_PADRAO = (
-    "Aviso importante: o EvidencIA Saúde é um assistente informativo baseado em "
-    "documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza "
-    "diagnóstico médico, não substitui consulta profissional e não prescreve "
-    "medicamentos ou vacinas. Em caso de sinais de alarme ou emergência, procure "
+    "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo "
+    "baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não "
+    "realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não "
+    "substitui avaliação por médico, farmacêutico ou unidade básica de saúde "
+    "(UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure "
     "imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192)."
 )
 

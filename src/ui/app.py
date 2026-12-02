@@ -374,14 +374,15 @@ def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
         exibir_clinico(resposta.get("detalhamento_clinico_medicamentoso"))
         exibir_evidencias(resposta.get("evidencias_oficiais"))
 
+    # Aviso médico junto ao resultado, em todos os selos (governança, seção 3.3).
+    # O da API tem prioridade; sem ele, vale o texto oficial. Amarelo porque
+    # nenhum selo usa essa cor.
+    aviso = _texto(resposta.get("disclaimer_medico")) or DISCLAIMER_PADRAO
+    st.warning(aviso, icon=":material/medical_information:")
+
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):
             st.json(payload)
-
-    # O aviso padrão já fica fixo no rodapé; aqui só entra um aviso específico da API.
-    disclaimer = resposta.get("disclaimer_medico")
-    if disclaimer and disclaimer != DISCLAIMER_PADRAO:
-        st.caption(disclaimer)
 
 
 def secao_previsualizacao() -> None:
