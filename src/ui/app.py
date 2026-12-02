@@ -71,6 +71,30 @@ STATUS_DOS_ITENS = {
     "AVALIAR_COM_MEDICO": ("Avaliar com médico", "ORIENTACAO_GERAL"),
 }
 
+# Nomes legíveis dos metadados da evidência (Seção 4 do contrato). Um valor
+# fora destas listas aparece como veio.
+ORGAOS = {"ANVISA": "Anvisa", "MINISTERIO_DA_SAUDE": "Ministério da Saúde"}
+CATEGORIAS = {
+    "bula_medicamento": "Bula de medicamento",
+    "bula_vacina": "Bula de vacina",
+    "calendario_vacinal": "Calendário vacinal",
+    "protocolo_clinico": "Protocolo clínico",
+    "nota_tecnica": "Nota técnica",
+}
+SECOES = {
+    "indicacoes": "Indicações",
+    "contraindicacoes": "Contraindicações",
+    "advertencias_e_precaucoes": "Advertências e precauções",
+    "gravidez_e_lactacao": "Gravidez e lactação",
+    "interacoes_medicamentosas": "Interações medicamentosas",
+    "esquema_vacinal": "Esquema vacinal",
+    "manejo_clinico": "Manejo clínico",
+    "sinais_de_alarme": "Sinais de alarme",
+    "condutas_gerais": "Condutas gerais",
+}
+# Símbolos que o Markdown do Streamlit leria como formatação.
+SIMBOLOS_MARKDOWN = set("\\`*_{}[]<>()#+-.!|~:$")
+
 
 def secao_perfil() -> dict:
     st.subheader("Seu perfil")
@@ -296,6 +320,47 @@ def exibir_clinico(detalhamento: object) -> None:
         exibir_fontes(_textos(detalhamento.get("evidencia_ids")))
 
 
+def _citacao_literal(trecho: str) -> str:
+    """O trecho como citação (``> ``), com a formatação escapada.
+
+    Assim o texto sai igual ao documento, sem negrito, cor ou fórmula
+    acidentais.
+    """
+    escapado = "".join(f"\\{c}" if c in SIMBOLOS_MARKDOWN else c for c in trecho)
+    return "\n".join(f"> {linha}" for linha in escapado.splitlines())
+
+
+def exibir_evidencias(evidencias: object) -> None:
+    """Parte "Evidência oficial": um bloco que abre e fecha por evidência."""
+    evidencias = [
+        evidencia
+        for evidencia in (evidencias if isinstance(evidencias, list) else [])
+        if isinstance(evidencia, dict) and _texto(evidencia.get("trecho_literal"))
+    ]
+    if not evidencias:
+        return
+
+    with st.container(border=True):
+        st.markdown("#### Evidência oficial")
+        for evidencia in evidencias:
+            orgao = _texto(evidencia.get("orgao_emissor"))
+            categoria = _texto(evidencia.get("categoria"))
+            secao = _texto(evidencia.get("secao"))
+            titulo = [
+                _texto(evidencia.get("evidencia_id")),
+                ORGAOS.get(orgao, orgao),
+                _texto(evidencia.get("titulo_documento")),
+            ]
+            with st.expander(" · ".join(parte for parte in titulo if parte)):
+                st.markdown(_citacao_literal(_texto(evidencia["trecho_literal"])))
+                origem = [
+                    CATEGORIAS.get(categoria, categoria),
+                    f"seção {SECOES.get(secao, secao)}" if secao else "",
+                ]
+                if any(origem):
+                    st.caption(" · ".join(parte for parte in origem if parte))
+
+
 def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     st.divider()
     st.subheader("Resultado")
@@ -307,6 +372,7 @@ def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     if classificacao != "EVIDENCIA_INSUFICIENTE":
         exibir_vacinas(resposta.get("detalhamento_vacinal"))
         exibir_clinico(resposta.get("detalhamento_clinico_medicamentoso"))
+        exibir_evidencias(resposta.get("evidencias_oficiais"))
 
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):

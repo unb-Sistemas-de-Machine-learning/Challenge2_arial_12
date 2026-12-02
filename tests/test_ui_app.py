@@ -415,6 +415,141 @@ def test_remedio_sem_status_mostra_condutas_sem_etiqueta(
     assert len(_etiquetas(app)) == 1
 
 
+# --- Evidência oficial (subtask 5) ---
+
+EV1 = "EV-01 · Ministério da Saúde · Documento fictício de teste 1"
+EV2 = "EV-02 · Anvisa · Documento fictício de teste 2"
+EVIDENCIAS_DOS_EXEMPLOS = {
+    "INDICADA": [EV1],
+    "CONTRAINDICADA": [EV1, EV2],
+    "ALERTA_RISCO_GRAVE": [EV1, EV2],
+    # Nenhum item cita a EV-01, e ela aparece mesmo assim.
+    "ORIENTACAO_GERAL": [EV1],
+    "EVIDENCIA_INSUFICIENTE": [],
+}
+
+
+def _blocos_de_evidencia(app: AppTest) -> list:
+    return [e for e in app.expander if e.label.startswith("EV-")]
+
+
+def _evidencia_ficticia(**campos: object) -> dict:
+    evidencia = {
+        "evidencia_id": "EV-01",
+        "orgao_emissor": "ANVISA",
+        "titulo_documento": "Documento fictício de teste 1",
+        "categoria": "bula_vacina",
+        "secao": "indicacoes",
+        "trecho_literal": "Trecho fictício de teste.",
+    }
+    evidencia.update(campos)
+    return evidencia
+
+
+@pytest.mark.parametrize("classificacao", list(SELOS_DOS_EXEMPLOS))
+def test_exemplo_mostra_um_bloco_por_evidencia(
+    app_previsualizacao: AppTest, classificacao: str
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value(classificacao).run()
+
+    titulos = [e.label for e in _blocos_de_evidencia(app)]
+    assert titulos == EVIDENCIAS_DOS_EXEMPLOS[classificacao]
+    tem_parte = "#### Evidência oficial" in _markdowns(app)
+    assert tem_parte == bool(EVIDENCIAS_DOS_EXEMPLOS[classificacao])
+
+
+def test_bloco_de_evidencia_mostra_trecho_tipo_e_secao(
+    app_previsualizacao: AppTest,
+) -> None:
+    app = app_previsualizacao
+    app.selectbox(key="previsualizacao_selo").set_value("ALERTA_RISCO_GRAVE").run()
+    bloco = _blocos_de_evidencia(app)[1]
+
+    assert [m.value for m in bloco.markdown] == [
+        "> Trecho fictício de teste da evidência EV\\-02, sem conteúdo clínico\\."
+    ]
+    assert [c.value for c in bloco.caption] == [
+        "Bula de medicamento · seção Contraindicações"
+    ]
+
+
+def test_trecho_sai_literal_sem_virar_formatacao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    trecho = "Texto *fictício*: $x$ e _y_.\nSegunda linha fictícia."
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "evidencias_oficiais": [_evidencia_ficticia(trecho_literal=trecho)],
+        },
+    )
+
+    (bloco,) = _blocos_de_evidencia(app)
+    assert bloco.markdown[0].value == (
+        "> Texto \\*fictício\\*\\: \\$x\\$ e \\_y\\_\\.\n> Segunda linha fictícia\\."
+    )
+
+
+def test_metadado_fora_do_contrato_aparece_como_veio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "evidencias_oficiais": [
+                _evidencia_ficticia(
+                    orgao_emissor="ORGAO_NOVO", categoria="nova", secao=None
+                )
+            ],
+        },
+    )
+
+    (bloco,) = _blocos_de_evidencia(app)
+    assert bloco.label == "EV-01 · ORGAO_NOVO · Documento fictício de teste 1"
+    assert [c.value for c in bloco.caption] == ["nova"]
+
+
+@pytest.mark.parametrize(
+    "evidencias",
+    [
+        None,
+        [],
+        "texto",
+        {"evidencia_id": "EV-01"},
+        [_evidencia_ficticia(trecho_literal=None), "texto", 3],
+        [_evidencia_ficticia(trecho_literal="   ")],
+    ],
+    ids=["nula", "vazia", "texto", "objeto", "sem_trecho", "trecho_em_branco"],
+)
+def test_evidencia_incompleta_nao_aparece_nem_quebra(
+    monkeypatch: pytest.MonkeyPatch, evidencias: object
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {"classificacao_risco": "ORIENTACAO_GERAL", "evidencias_oficiais": evidencias},
+    )
+
+    assert _blocos_de_evidencia(app) == []
+    assert "#### Evidência oficial" not in _markdowns(app)
+
+
+def test_evidencia_insuficiente_nao_mostra_evidencia(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "EVIDENCIA_INSUFICIENTE",
+            "evidencias_oficiais": [_evidencia_ficticia()],
+        },
+    )
+
+    assert _blocos_de_evidencia(app) == []
+
+
 def test_consulta_continua_funcionando_com_previsualizacao_ligada(
     app_previsualizacao: AppTest,
 ) -> None:
