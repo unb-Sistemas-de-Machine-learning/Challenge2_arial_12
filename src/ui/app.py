@@ -235,8 +235,39 @@ def _textos(valor: object) -> list[str]:
     return [texto for texto in map(_texto, valor) if texto]
 
 
-def _topicos(textos: list[str]) -> str:
-    return "\n".join(f"- {texto}" for texto in textos)
+def _itens_avaliados(valor: object, campo_nome: str) -> list[dict]:
+    """Os itens avaliados (vacinas ou remédios) que têm algo para mostrar.
+
+    Ignora o campo se ele não for lista e os itens que não são objeto ou que
+    vêm sem nome, status e justificativa.
+    """
+    return [
+        item
+        for item in (valor if isinstance(valor, list) else [])
+        if isinstance(item, dict)
+        and any(_texto(item.get(c)) for c in (campo_nome, "status", "justificativa"))
+    ]
+
+
+def _orientacoes(valor: object) -> list[tuple[str, list[str]]]:
+    """(texto, códigos das fontes) de cada conduta ou sinal de alarme.
+
+    Cada item vem como ``{texto, evidencia_ids}`` (contrato, Seção 5.1). O que
+    vier fora desse molde, como texto solto, é ignorado.
+    """
+    orientacoes = []
+    for item in valor if isinstance(valor, list) else []:
+        if isinstance(item, dict) and (texto := _texto(item.get("texto"))):
+            orientacoes.append((texto, _textos(item.get("evidencia_ids"))))
+    return orientacoes
+
+
+def _topicos_com_fonte(orientacoes: list[tuple[str, list[str]]]) -> str:
+    """Um tópico por orientação, com os códigos das fontes no fim."""
+    return "\n".join(
+        f"- {texto} ({', '.join(ids)})" if ids else f"- {texto}"
+        for texto, ids in orientacoes
+    )
 
 
 def exibir_status(status: str) -> None:
@@ -250,10 +281,23 @@ def exibir_status(status: str) -> None:
 
 
 def exibir_fontes(evidencia_ids: list[str]) -> None:
-    # Por enquanto só o código; o trecho oficial de cada fonte vem depois.
     if evidencia_ids:
         rotulo = "Fonte" if len(evidencia_ids) == 1 else "Fontes"
         st.caption(f"{rotulo}: {', '.join(evidencia_ids)}")
+
+
+def exibir_item_avaliado(item: dict, campo_nome: str) -> None:
+    """Uma vacina ou um remédio: status, nome, justificativa e fontes."""
+    status = _texto(item.get("status"))
+    if status:
+        exibir_status(status)
+    nome = _texto(item.get(campo_nome))
+    if nome:
+        st.markdown(f"**{nome}**")
+    justificativa = _texto(item.get("justificativa"))
+    if justificativa:
+        st.write(justificativa)
+    exibir_fontes(_textos(item.get("evidencia_ids")))
 
 
 def exibir_vacinas(detalhamento: object) -> None:
@@ -261,14 +305,7 @@ def exibir_vacinas(detalhamento: object) -> None:
     if not isinstance(detalhamento, dict):
         return
     em_dia = _textos(detalhamento.get("vacinas_em_dia"))
-    pendentes = detalhamento.get("vacinas_pendentes")
-    # Ignora itens que não são objeto ou que vêm sem nada para mostrar.
-    pendentes = [
-        vacina
-        for vacina in (pendentes if isinstance(pendentes, list) else [])
-        if isinstance(vacina, dict)
-        and any(_texto(vacina.get(c)) for c in ("vacina", "status", "justificativa"))
-    ]
+    pendentes = _itens_avaliados(detalhamento.get("vacinas_pendentes"), "vacina")
     if not em_dia and not pendentes:
         return
 
@@ -279,46 +316,43 @@ def exibir_vacinas(detalhamento: object) -> None:
         if pendentes:
             st.markdown("**Pendentes**")
         for vacina in pendentes:
-            status = _texto(vacina.get("status"))
-            if status:
-                exibir_status(status)
-            nome = _texto(vacina.get("vacina"))
-            if nome:
-                st.markdown(f"**{nome}**")
-            justificativa = _texto(vacina.get("justificativa"))
-            if justificativa:
-                st.write(justificativa)
-            exibir_fontes(_textos(vacina.get("evidencia_ids")))
+            exibir_item_avaliado(vacina, "vacina")
+
+
+def _titulo_clinico(medicamentos: list[dict]) -> str:
+    # Sem remédio avaliado (rota de condutas), o título fala só das condutas.
+    if not medicamentos:
+        return "#### Condutas"
+    if len(medicamentos) == 1:
+        return "#### Remédio e condutas"
+    return "#### Remédios e condutas"
 
 
 def exibir_clinico(detalhamento: object) -> None:
-    """Bloco do remédio e das condutas, com os sinais de alarme à parte."""
+    """Bloco dos remédios e das condutas, cada item com a própria fonte."""
     if not isinstance(detalhamento, dict):
         return
-    medicamento = _texto(detalhamento.get("medicamento_avaliado"))
-    status = _texto(detalhamento.get("status_uso"))
+    medicamentos = _itens_avaliados(
+        detalhamento.get("medicamentos_avaliados"), "medicamento"
+    )
     contexto = _texto(detalhamento.get("doenca_ou_condicao_contexto"))
-    condutas = _textos(detalhamento.get("condutas_seguras"))
-    sinais = _textos(detalhamento.get("sinais_de_alarme"))
-    if not any((medicamento, status, contexto, condutas, sinais)):
+    condutas = _orientacoes(detalhamento.get("condutas_seguras"))
+    sinais = _orientacoes(detalhamento.get("sinais_de_alarme"))
+    if not any((medicamentos, contexto, condutas, sinais)):
         return
 
     with st.container(border=True):
-        # Sem remédio avaliado (rota de condutas), o título fala só das condutas.
-        st.markdown("#### Remédio e condutas" if medicamento else "#### Condutas")
-        if status:
-            exibir_status(status)
-        if medicamento:
-            st.markdown(f"**{medicamento}**")
+        st.markdown(_titulo_clinico(medicamentos))
+        for medicamento in medicamentos:
+            exibir_item_avaliado(medicamento, "medicamento")
         if contexto:
             st.markdown(f"**Contexto:** {contexto}")
         if condutas:
             st.markdown("**O que fazer**")
-            st.markdown(_topicos(condutas))
+            st.markdown(_topicos_com_fonte(condutas))
         if sinais:
             st.markdown("**Sinais de alarme**")
-            st.markdown(_topicos(sinais))
-        exibir_fontes(_textos(detalhamento.get("evidencia_ids")))
+            st.markdown(_topicos_com_fonte(sinais))
 
 
 def _citacao_literal(trecho: str) -> str:

@@ -199,6 +199,7 @@ ETIQUETAS_DOS_EXEMPLOS = {
         _etiqueta("Alerta de risco grave", "red"),
         _etiqueta("Avaliar com médico", "blue"),
         _etiqueta("Contraindicado", "orange"),
+        _etiqueta("Indicado", "green"),
     ],
     "ORIENTACAO_GERAL": [_etiqueta("Orientação geral", "blue")],
     "EVIDENCIA_INSUFICIENTE": [_etiqueta("Evidência insuficiente", "gray")],
@@ -208,12 +209,17 @@ ETIQUETAS_DOS_EXEMPLOS = {
 BLOCOS_DOS_EXEMPLOS = {
     "INDICADA": ["#### Vacinas"],
     "CONTRAINDICADA": ["#### Vacinas"],
-    "ALERTA_RISCO_GRAVE": ["#### Vacinas", "#### Remédio e condutas"],
+    "ALERTA_RISCO_GRAVE": ["#### Vacinas", "#### Remédios e condutas"],
     "ORIENTACAO_GERAL": ["#### Condutas"],
     "EVIDENCIA_INSUFICIENTE": [],
 }
 
-TITULOS_DOS_BLOCOS = ("#### Vacinas", "#### Remédio e condutas", "#### Condutas")
+TITULOS_DOS_BLOCOS = (
+    "#### Vacinas",
+    "#### Remédio e condutas",
+    "#### Remédios e condutas",
+    "#### Condutas",
+)
 
 
 def _markdowns(app: AppTest) -> list[str]:
@@ -255,10 +261,12 @@ def test_alerta_grave_mostra_vacina_remedio_condutas_e_fontes(
 
     assert "**Vacina fictícia C**" in textos
     assert "**Medicamento fictício B**" in textos
+    assert "**Medicamento fictício D**" in textos
     assert "**Contexto:** Condição fictícia de teste" in textos
     assert any("Justificativa fictícia de teste da vacina C." in t for t in textos)
     fontes = [c.value for c in app.caption if c.value.startswith("Fonte")]
-    assert fontes == ["Fonte: EV-01", "Fonte: EV-02"]
+    # Uma linha de fonte por item avaliado: a vacina e os dois remédios.
+    assert fontes == ["Fonte: EV-01", "Fonte: EV-02", "Fonte: EV-03"]
 
 
 def test_sinais_de_alarme_ficam_sob_titulo_proprio(
@@ -270,12 +278,14 @@ def test_sinais_de_alarme_ficam_sob_titulo_proprio(
 
     condutas = textos[textos.index("**O que fazer**") + 1]
     sinais = textos[textos.index("**Sinais de alarme**") + 1]
+    # Cada tópico termina com a fonte que o sustenta.
     assert condutas == (
-        "- Texto fictício de teste da conduta 1.\n"
-        "- Texto fictício de teste da conduta 2."
+        "- Texto fictício de teste da conduta 1. (EV-02)\n"
+        "- Texto fictício de teste da conduta 2. (EV-03)"
     )
     assert sinais == (
-        "- Texto fictício de teste do sinal 1.\n- Texto fictício de teste do sinal 2."
+        "- Texto fictício de teste do sinal 1. (EV-02)\n"
+        "- Texto fictício de teste do sinal 2. (EV-02)"
     )
 
 
@@ -317,8 +327,9 @@ def test_status_fora_do_contrato_aparece_em_cinza(
         {
             "classificacao_risco": "ORIENTACAO_GERAL",
             "detalhamento_clinico_medicamentoso": {
-                "medicamento_avaliado": "Medicamento fictício A",
-                "status_uso": "VALOR_NOVO",
+                "medicamentos_avaliados": [
+                    {"medicamento": "Medicamento fictício A", "status": "VALOR_NOVO"}
+                ],
             },
         },
     )
@@ -336,7 +347,12 @@ def test_evidencia_insuficiente_nunca_mostra_recomendacao(
             "classificacao_risco": "EVIDENCIA_INSUFICIENTE",
             "detalhamento_vacinal": {"vacinas_em_dia": ["Vacina fictícia Z"]},
             "detalhamento_clinico_medicamentoso": {
-                "condutas_seguras": ["Texto fictício de teste da conduta 1."]
+                "condutas_seguras": [
+                    {
+                        "texto": "Texto fictício de teste da conduta 1.",
+                        "evidencia_ids": ["EV-01"],
+                    }
+                ]
             },
         },
     )
@@ -354,13 +370,17 @@ RESPOSTAS_INCOMPLETAS = {
     "listas_vazias": {
         "detalhamento_vacinal": {"vacinas_em_dia": [], "vacinas_pendentes": []},
         "detalhamento_clinico_medicamentoso": {
+            "medicamentos_avaliados": [],
             "condutas_seguras": [],
             "sinais_de_alarme": [],
         },
     },
     "item_com_campo_faltando": {
         "detalhamento_vacinal": {"vacinas_pendentes": [{}, {"vacina": None}]},
-        "detalhamento_clinico_medicamentoso": {"medicamento_avaliado": None},
+        "detalhamento_clinico_medicamentoso": {
+            "medicamentos_avaliados": [{}, {"medicamento": None}],
+            "condutas_seguras": [{}, {"texto": None, "evidencia_ids": ["EV-01"]}],
+        },
     },
     "tipo_errado_no_detalhamento": {
         "detalhamento_vacinal": "texto",
@@ -372,11 +392,9 @@ RESPOSTAS_INCOMPLETAS = {
             "vacinas_pendentes": ["texto", 3],
         },
         "detalhamento_clinico_medicamentoso": {
-            "medicamento_avaliado": 3,
-            "status_uso": ["lista"],
+            "medicamentos_avaliados": "texto",
             "condutas_seguras": "texto",
             "sinais_de_alarme": {"chave": "valor"},
-            "evidencia_ids": "EV-01",
         },
     },
 }
@@ -395,7 +413,7 @@ def test_resposta_incompleta_nao_quebra_nem_mostra_bloco_vazio(
     assert _etiquetas(app) == [_etiqueta("Orientação geral", "blue")]
 
 
-def test_remedio_sem_status_mostra_condutas_sem_etiqueta(
+def test_remedio_sem_nada_e_orientacao_fora_do_molde_sao_ignorados(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     app = _consultar_com(
@@ -403,28 +421,84 @@ def test_remedio_sem_status_mostra_condutas_sem_etiqueta(
         {
             "classificacao_risco": "ORIENTACAO_GERAL",
             "detalhamento_clinico_medicamentoso": {
-                "status_uso": None,
-                "condutas_seguras": ["Texto fictício de teste da conduta 1.", 3],
+                "medicamentos_avaliados": [{"status": None}, "texto"],
+                "condutas_seguras": [
+                    {
+                        "texto": "Texto fictício de teste da conduta 1.",
+                        "evidencia_ids": ["EV-01"],
+                    },
+                    "Texto fictício solto, fora do molde.",
+                    3,
+                ],
                 "sinais_de_alarme": "texto",
             },
         },
     )
 
     assert _blocos(app) == ["#### Condutas"]
-    assert "- Texto fictício de teste da conduta 1." in _markdowns(app)
+    assert "- Texto fictício de teste da conduta 1. (EV-01)" in _markdowns(app)
     assert "**Sinais de alarme**" not in _markdowns(app)
     assert len(_etiquetas(app)) == 1
+
+
+def test_um_remedio_usa_o_titulo_no_singular(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "CONTRAINDICADA",
+            "detalhamento_clinico_medicamentoso": {
+                "medicamentos_avaliados": [
+                    {
+                        "medicamento": "Medicamento fictício A",
+                        "status": "CONTRAINDICADO",
+                        "justificativa": "Justificativa fictícia de teste.",
+                        "evidencia_ids": ["EV-01"],
+                    }
+                ],
+            },
+        },
+    )
+
+    assert _blocos(app) == ["#### Remédio e condutas"]
+    assert "**Medicamento fictício A**" in _markdowns(app)
+    assert [c.value for c in app.caption if c.value.startswith("Fonte")] == [
+        "Fonte: EV-01"
+    ]
+
+
+def test_formato_antigo_do_bloco_clinico_nao_e_lido(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Antes da #16: remédio único, condutas em texto e fontes do bloco inteiro.
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "detalhamento_clinico_medicamentoso": {
+                "medicamento_avaliado": "Medicamento fictício A",
+                "status_uso": "INDICADO",
+                "condutas_seguras": ["Texto fictício de teste da conduta 1."],
+                "sinais_de_alarme": ["Texto fictício de teste do sinal 1."],
+                "evidencia_ids": ["EV-01"],
+            },
+        },
+    )
+
+    assert _blocos(app) == []
+    assert "**Medicamento fictício A**" not in _markdowns(app)
 
 
 # --- Evidência oficial (subtask 5) ---
 
 EV1 = "EV-01 · Ministério da Saúde · Documento fictício de teste 1"
 EV2 = "EV-02 · Anvisa · Documento fictício de teste 2"
+EV3 = "EV-03 · Anvisa · Documento fictício de teste 3"
 EVIDENCIAS_DOS_EXEMPLOS = {
     "INDICADA": [EV1],
     "CONTRAINDICADA": [EV1, EV2],
-    "ALERTA_RISCO_GRAVE": [EV1, EV2],
-    # Nenhum item cita a EV-01, e ela aparece mesmo assim.
+    "ALERTA_RISCO_GRAVE": [EV1, EV2, EV3],
     "ORIENTACAO_GERAL": [EV1],
     "EVIDENCIA_INSUFICIENTE": [],
 }

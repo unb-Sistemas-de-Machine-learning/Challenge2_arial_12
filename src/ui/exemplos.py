@@ -52,6 +52,22 @@ def _vacina(letra: str, status: str, evidencia_id: str) -> dict:
     }
 
 
+def _medicamento(letra: str, status: str, evidencia_id: str) -> dict:
+    return {
+        "medicamento": f"Medicamento fictício {letra}",
+        "status": status,
+        "justificativa": f"Justificativa fictícia de teste do medicamento {letra}.",
+        "evidencia_ids": [evidencia_id],
+    }
+
+
+def _orientacao(tipo: str, numero: int, evidencia_id: str) -> dict:
+    return {
+        "texto": f"Texto fictício de teste {tipo} {numero}.",
+        "evidencia_ids": [evidencia_id],
+    }
+
+
 def _resposta(
     numero: int,
     classificacao: str,
@@ -130,38 +146,38 @@ EXEMPLOS: dict[str, dict] = {
             "vacinas_pendentes": [_vacina("C", "AVALIAR_COM_MEDICO", "EV-01")],
         },
         clinico={
-            "medicamento_avaliado": "Medicamento fictício B",
+            "medicamentos_avaliados": [
+                _medicamento("B", "CONTRAINDICADO", "EV-02"),
+                _medicamento("D", "INDICADO", "EV-03"),
+            ],
             "doenca_ou_condicao_contexto": "Condição fictícia de teste",
-            "status_uso": "CONTRAINDICADO",
             "condutas_seguras": [
-                "Texto fictício de teste da conduta 1.",
-                "Texto fictício de teste da conduta 2.",
+                _orientacao("da conduta", 1, "EV-02"),
+                _orientacao("da conduta", 2, "EV-03"),
             ],
             "sinais_de_alarme": [
-                "Texto fictício de teste do sinal 1.",
-                "Texto fictício de teste do sinal 2.",
+                _orientacao("do sinal", 1, "EV-02"),
+                _orientacao("do sinal", 2, "EV-02"),
             ],
-            "evidencia_ids": ["EV-02"],
         },
         evidencias=[
             _evidencia(1, "MINISTERIO_DA_SAUDE", "nota_tecnica", "esquema_vacinal"),
             _evidencia(2, "ANVISA", "bula_medicamento", "contraindicacoes"),
+            _evidencia(3, "ANVISA", "bula_medicamento", "indicacoes"),
         ],
     ),
-    # Bloco clínico só com condutas, sem remédio avaliado e sem evidencia_ids,
-    # como no exemplo B da Seção 5.3 do contrato.
+    # Bloco clínico só com condutas, sem remédio avaliado (rota de condutas).
     "ORIENTACAO_GERAL": _resposta(
         4,
         "ORIENTACAO_GERAL",
         "condutas_doenca",
         ["agente_medicamentos_condutas"],
         clinico={
-            "medicamento_avaliado": None,
+            "medicamentos_avaliados": [],
             "doenca_ou_condicao_contexto": "Condição fictícia de teste",
-            "status_uso": None,
             "condutas_seguras": [
-                "Texto fictício de teste da conduta 1.",
-                "Texto fictício de teste da conduta 2.",
+                _orientacao("da conduta", 1, "EV-01"),
+                _orientacao("da conduta", 2, "EV-01"),
             ],
             "sinais_de_alarme": [],
         },

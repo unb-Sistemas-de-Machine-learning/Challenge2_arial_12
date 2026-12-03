@@ -6,14 +6,7 @@ from typing import get_args
 
 import pytest
 
-from src.agents.schemas import (
-    SEVERIDADE,
-    ClassificacaoRisco,
-    EvidenciaRecuperada,
-    RotaAcionada,
-    VacinaAvaliada,
-    maior_severidade,
-)
+from src.agents.schemas import ClassificacaoRisco, RotaAcionada, SaidaConsulta
 from src.ui.contrato import ALERGIAS, DOENCAS_SUSPEITAS, VACINAS
 from src.ui.exemplos import EXEMPLOS, exemplo
 
@@ -32,15 +25,6 @@ CAMPOS_OBRIGATORIOS = {
     "evidencias_oficiais",
     "disclaimer_medico",
     "metadados_execucao",
-}
-
-# Status de cada item convertido em classificação (Seção 5.2, regra 2).
-CLASSIFICACAO_DO_STATUS = {
-    "INDICADA": "INDICADA",
-    "INDICADO": "INDICADA",
-    "AVALIAR_COM_MEDICO": "ORIENTACAO_GERAL",
-    "CONTRAINDICADA": "CONTRAINDICADA",
-    "CONTRAINDICADO": "CONTRAINDICADA",
 }
 
 ROTAS_COM_VACINAL = {"triagem_vacinal", "hibrida"}
@@ -69,18 +53,6 @@ def _termos_clinicos() -> set[str]:
     return termos
 
 
-def _itens(resposta: dict) -> list[tuple[str, list[str]]]:
-    """(status, evidencia_ids) de cada item avaliado na resposta."""
-    itens = []
-    vacinal = resposta["detalhamento_vacinal"] or {}
-    for vacina in vacinal.get("vacinas_pendentes", []):
-        itens.append((vacina["status"], vacina["evidencia_ids"]))
-    clinico = resposta["detalhamento_clinico_medicamentoso"] or {}
-    if clinico.get("status_uso"):
-        itens.append((clinico["status_uso"], clinico.get("evidencia_ids", [])))
-    return itens
-
-
 def test_ha_um_exemplo_por_selo_do_contrato() -> None:
     assert set(EXEMPLOS) == set(get_args(ClassificacaoRisco))
     for classificacao, resposta in EXEMPLOS.items():
@@ -101,33 +73,10 @@ def test_exemplo_tem_os_campos_e_valores_do_contrato(classificacao: str) -> None
 
 
 @PARAMETROS
-def test_evidencias_e_vacinas_passam_nos_moldes_dos_schemas(classificacao: str) -> None:
-    resposta = EXEMPLOS[classificacao]
-
-    for evidencia in resposta["evidencias_oficiais"]:
-        EvidenciaRecuperada.model_validate(evidencia)
-    vacinal = resposta["detalhamento_vacinal"] or {}
-    for vacina in vacinal.get("vacinas_pendentes", []):
-        VacinaAvaliada.model_validate(vacina)
-
-
-@PARAMETROS
-def test_toda_evidencia_citada_existe(classificacao: str) -> None:
-    resposta = EXEMPLOS[classificacao]
-    existentes = {e["evidencia_id"] for e in resposta["evidencias_oficiais"]}
-    citadas = {ev for _, ids in _itens(resposta) for ev in ids}
-
-    assert citadas <= existentes
-
-
-@PARAMETROS
-def test_selo_e_pelo_menos_tao_grave_quanto_o_pior_item(classificacao: str) -> None:
-    resposta = EXEMPLOS[classificacao]
-    pior = maior_severidade(CLASSIFICACAO_DO_STATUS[s] for s, _ in _itens(resposta))
-
-    if pior != "EVIDENCIA_INSUFICIENTE":
-        selo = resposta["classificacao_risco"]
-        assert SEVERIDADE.get(selo, -1) >= SEVERIDADE[pior]
+def test_exemplo_passa_no_schema_da_resposta_final(classificacao: str) -> None:
+    # O molde da API (Seção 5) com os guardrails: fonte citada existe, item
+    # sem fonte bloqueia, selo pelo menos tão grave quanto o pior item.
+    SaidaConsulta.model_validate(EXEMPLOS[classificacao])
 
 
 def test_evidencia_insuficiente_nao_tem_fonte_nem_recomendacao() -> None:

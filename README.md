@@ -55,8 +55,9 @@ O **painel de resposta** mostra, nesta ordem:
 
 1. o **selo de risco**, com cor e ícone próprios (Indicada, Contraindicada,
    Alerta de risco grave, Orientação geral ou Evidência insuficiente), e o resumo;
-2. as **recomendações em tópicos**: vacinas em dia e pendentes, medicamento
-   avaliado, condutas e sinais de alarme, com os códigos das fontes (EV-xx);
+2. as **recomendações em tópicos**: vacinas em dia e pendentes, remédios
+   avaliados, condutas e sinais de alarme, cada item com o código da sua fonte
+   (EV-xx);
 3. a **evidência oficial**: um bloco expansível por fonte, com órgão emissor,
    documento e o trecho literal recuperado;
 4. o **aviso médico** em destaque, em todos os selos.
