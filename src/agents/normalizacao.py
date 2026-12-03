@@ -46,6 +46,8 @@ VACINAS_MVP = frozenset(
         "febre_amarela",
         "influenza",
         "dengue",
+        "covid_19",
+        "vsr",
     }
 )
 SINONIMOS_VACINAS: dict[str, str] = {
@@ -73,6 +75,11 @@ SINONIMOS_VACINAS: dict[str, str] = {
     "qdenga": "dengue",
     "vacina_dengue": "dengue",
     "vacina_da_dengue": "dengue",
+    "covid": "covid_19",
+    "covid19": "covid_19",
+    "vvsr": "vsr",
+    "virus_sincicial_respiratorio": "vsr",
+    "vacina_do_virus_sincicial_respiratorio": "vsr",
 }
 
 DOENCAS_MVP = frozenset({"dengue", "malaria", "gripe"})

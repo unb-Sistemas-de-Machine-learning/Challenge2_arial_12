@@ -108,12 +108,22 @@ SAIDA_TRIAGEM_MARIANA = {
 SAIDA_MEDICAMENTOS_PEDRO = {
     "classificacao_parcial": "ALERTA_RISCO_GRAVE",
     "achados_estruturados": {
-        "medicamento_avaliado": "Ibuprofeno",
+        "medicamentos_avaliados": [
+            {
+                "medicamento": "Ibuprofeno",
+                "status": "CONTRAINDICADO",
+                "justificativa": "Contraindicado na suspeita de dengue.",
+                "evidencia_ids": ["EV-01"],
+            }
+        ],
         "doenca_ou_condicao_contexto": "Suspeita de dengue",
-        "status_uso": "CONTRAINDICADO",
-        "condutas_seguras": ["Não usar anti-inflamatórios.", "Hidratação oral."],
-        "sinais_de_alarme": ["Dor abdominal intensa e contínua"],
-        "evidencia_ids": ["EV-01"],
+        "condutas_seguras": [
+            {"texto": "Não usar anti-inflamatórios.", "evidencia_ids": ["EV-01"]},
+            {"texto": "Hidratação oral.", "evidencia_ids": ["EV-01"]},
+        ],
+        "sinais_de_alarme": [
+            {"texto": "Dor abdominal intensa e contínua", "evidencia_ids": ["EV-01"]}
+        ],
         "resumo_agente": "Não tome ibuprofeno na suspeita de dengue.",
     },
     "evidencias_recuperadas": [evidencia("EV-01")],
@@ -256,11 +266,52 @@ def test_contraindicado_nao_pode_virar_indicada() -> None:
         SaidaMedicamentosCondutas.model_validate(payload)
 
 
-def test_status_de_uso_exige_medicamento() -> None:
-    payload = alterado(
-        SAIDA_MEDICAMENTOS_PEDRO, "achados_estruturados.medicamento_avaliado", None
+def test_varios_medicamentos_exigem_a_maior_severidade() -> None:
+    payload = copy.deepcopy(SAIDA_MEDICAMENTOS_PEDRO)
+    payload["evidencias_recuperadas"].append(evidencia("EV-02"))
+    payload["achados_estruturados"]["medicamentos_avaliados"].append(
+        {
+            "medicamento": "Medicamento fictício B",
+            "status": "INDICADO",
+            "justificativa": "Justificativa fictícia de teste.",
+            "evidencia_ids": ["EV-02"],
+        }
     )
-    with pytest.raises(ValidationError, match="devem vir juntos"):
+    saida = SaidaMedicamentosCondutas.model_validate(payload)
+    assert len(saida.achados_estruturados.medicamentos_avaliados) == 2
+
+    payload["classificacao_parcial"] = "INDICADA"
+    with pytest.raises(ValidationError, match="pelo menos CONTRAINDICADA"):
+        SaidaMedicamentosCondutas.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "campo", ["medicamentos_avaliados", "condutas_seguras", "sinais_de_alarme"]
+)
+def test_item_sem_evidencia_e_rejeitado(campo: str) -> None:
+    payload = copy.deepcopy(SAIDA_MEDICAMENTOS_PEDRO)
+    payload["achados_estruturados"][campo][0]["evidencia_ids"] = []
+    with pytest.raises(ValidationError, match="evidencia_ids"):
+        SaidaMedicamentosCondutas.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "campo", ["medicamentos_avaliados", "condutas_seguras", "sinais_de_alarme"]
+)
+def test_item_que_cita_evidencia_inexistente_e_rejeitado(campo: str) -> None:
+    payload = copy.deepcopy(SAIDA_MEDICAMENTOS_PEDRO)
+    payload["achados_estruturados"][campo][0]["evidencia_ids"] = ["EV-09"]
+    with pytest.raises(ValidationError, match="EV-09"):
+        SaidaMedicamentosCondutas.model_validate(payload)
+
+
+def test_evidencia_insuficiente_nao_traz_sinal_de_alarme() -> None:
+    payload = copy.deepcopy(SAIDA_MEDICAMENTOS_PEDRO)
+    payload["classificacao_parcial"] = "EVIDENCIA_INSUFICIENTE"
+    achados = payload["achados_estruturados"]
+    achados["medicamentos_avaliados"] = []
+    achados["condutas_seguras"] = []
+    with pytest.raises(ValidationError, match="não pode trazer"):
         SaidaMedicamentosCondutas.model_validate(payload)
 
 
@@ -278,8 +329,7 @@ def test_orientacao_geral_sem_medicamento() -> None:
     payload = copy.deepcopy(SAIDA_MEDICAMENTOS_PEDRO)
     payload["classificacao_parcial"] = "ORIENTACAO_GERAL"
     achados = payload["achados_estruturados"]
-    achados["medicamento_avaliado"] = None
-    achados["status_uso"] = None
+    achados["medicamentos_avaliados"] = []
     SaidaMedicamentosCondutas.model_validate(payload)
 
 

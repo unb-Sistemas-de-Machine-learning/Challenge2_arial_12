@@ -628,3 +628,19 @@ def test_consulta_continua_funcionando_com_previsualizacao_ligada(
     assert not app.exception
     resposta, _ = app.session_state["resultado"]
     assert resposta["classificacao_risco"] == "EVIDENCIA_INSUFICIENTE"
+
+
+def test_checklist_envia_covid_e_vsr_no_historico(app: AppTest) -> None:
+    app.text_area(key="relato").input("Quais vacinas estão pendentes na gestação?")
+    app.toggle(key="gestante").set_value(True).run()
+    app.checkbox(key="vacina_covid_19").check()
+    app.checkbox(key="vacina_vsr").check().run()
+    app.button[0].click().run()
+
+    assert not app.exception
+    assert not app.error
+    _, payload = app.session_state["resultado"]
+    assert [item["vacina"] for item in payload["historico_vacinal"]] == [
+        "covid_19",
+        "vsr",
+    ]

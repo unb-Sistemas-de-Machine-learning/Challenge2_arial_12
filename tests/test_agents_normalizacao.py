@@ -46,6 +46,10 @@ def test_normalizar_medicamento(entrada, esperado) -> None:
         ("dT", "dupla_adulto_dt"),
         ("vacina da gripe", "influenza"),
         ("Hepatite B", "hepatite_b"),
+        ("COVID-19", "covid_19"),
+        ("vacina contra covid", "covid_19"),
+        ("VVSR", "vsr"),
+        ("Vacina do vírus sincicial respiratório", "vsr"),
         ("HPV", "hpv"),
     ],
 )

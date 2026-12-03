@@ -246,15 +246,22 @@ Cada agente especialista devolve ao consolidador um objeto com o mesmo formato e
   "agente_origem": "agente_medicamentos_condutas",
   "classificacao_parcial": "ALERTA_RISCO_GRAVE",
   "achados_estruturados": {
-    "medicamento_avaliado": "Ibuprofeno",
-    "doenca_ou_condicao_contexto": "Suspeita de dengue",
-    "status_uso": "CONTRAINDICADO",
-    "condutas_seguras": [
-      "Não utilizar anti-inflamatórios não esteroidais nem ácido acetilsalicílico.",
-      "Iniciar hidratação oral e procurar avaliação em unidade de saúde."
+    "medicamentos_avaliados": [
+      {
+        "medicamento": "Ibuprofeno",
+        "status": "CONTRAINDICADO",
+        "justificativa": "AINE contraindicado na suspeita de dengue pelo risco de hemorragias.",
+        "evidencia_ids": ["EV-01"]
+      }
     ],
-    "sinais_de_alarme": ["Dor abdominal intensa e contínua", "Vômitos persistentes"],
-    "evidencia_ids": ["EV-01"],
+    "doenca_ou_condicao_contexto": "Suspeita de dengue",
+    "condutas_seguras": [
+      {
+        "texto": "Não utilizar anti-inflamatórios não esteroidais nem ácido acetilsalicílico.",
+        "evidencia_ids": ["EV-01"]
+      }
+    ],
+    "sinais_de_alarme": [],
     "resumo_agente": "Ibuprofeno é um anti-inflamatório não esteroidal (AINE) contraindicado em suspeita de dengue devido ao risco aumentado de hemorragias."
   },
   "evidencias_recuperadas": [
@@ -290,7 +297,7 @@ Este é o payload consolidado devolvido pela API REST ao Painel **Streamlit**.
 | `classificacao_risco` | `string` (enum) | **Sim** | `"INDICADA"`, `"CONTRAINDICADA"`, `"ALERTA_RISCO_GRAVE"`, `"ORIENTACAO_GERAL"`, `"EVIDENCIA_INSUFICIENTE"` | Selo visual principal exibido em destaque no card do Streamlit. |
 | `resumo_decisao` | `string` | **Sim** | Texto claro e acessível ao cidadão | Síntese direta da orientação fundamentada nas evidências. |
 | `detalhamento_vacinal` | `object` ou `null` | Condicional | Preenchido nas rotas `triagem_vacinal` ou `hibrida` | Detalha vacinas em dia e lista de vacinas pendentes com status individual (`INDICADA`, `CONTRAINDICADA`, `AVALIAR_COM_MEDICO`) e `evidencia_ids`. |
-| `detalhamento_clinico_medicamentoso` | `object` ou `null` | Condicional | Preenchido nas rotas `interacao_medicamentosa`, `condutas_doenca` ou `hibrida` | Detalha `medicamento_avaliado`, `doenca_ou_condicao_contexto`, `status_uso`, `condutas_seguras` e `sinais_de_alarme`. |
+| `detalhamento_clinico_medicamentoso` | `object` ou `null` | Condicional | Preenchido nas rotas `interacao_medicamentosa`, `condutas_doenca` ou `hibrida` | Detalha `medicamentos_avaliados` (lista; cada item com `medicamento`, `status` — `INDICADO`, `CONTRAINDICADO`, `AVALIAR_COM_MEDICO` —, `justificativa` e `evidencia_ids`), `doenca_ou_condicao_contexto`, `condutas_seguras` e `sinais_de_alarme` (listas de `{texto, evidencia_ids}`). **Todo item cita ao menos uma evidência existente em `evidencias_oficiais`**; item sem fonte bloqueia a resposta. |
 | `evidencias_oficiais` | `array<object>` | **Sim** | Mínimo 1 item quando `classificacao_risco != "EVIDENCIA_INSUFICIENTE"` | Lista de citações literais recuperadas pelo RAG com os **5 metadados obrigatórios** (`orgao_emissor`, `titulo_documento`, `categoria`, `secao`, `publico_alvo`), `evidencia_id`, `chunk_id`, `trecho_literal` e `score_similaridade`. |
 | `disclaimer_medico` | `string` | **Sim** | Texto fixo não vazio | Aviso legal e ético obrigatório informando limitações médicas. |
 | `metadados_execucao` | `object` | **Sim** | `versao_pipeline`, `versao_prompt`, `versao_indice_rag`, `modelo_llm`, `latencia_ms` | Rastreabilidade MLOps conectada ao MLflow Registry e Prometheus. |
@@ -303,6 +310,8 @@ A camada de validação da API REST (`#19`/`#21`) e dos agentes (`#13`, `#15` e 
 2. **Precedência Máxima de Severidade:** quando múltiplos agentes retornam achados distintos em uma mesma consulta (ex.: uma vacina indicada e outra contraindicada na gestação), o campo global `classificacao_risco` deve refletir sempre a maior severidade observada, segundo a ordem:  
    `ALERTA_RISCO_GRAVE` > `CONTRAINDICADA` > `ORIENTACAO_GERAL` > `INDICADA`.
 3. **Obrigatoriedade de *Disclaimer*:** `disclaimer_medico` é injetado de forma determinística pelo backend (nunca delegado exclusivamente à geração livre do LLM).
+
+A implementação está em `src/agents/guardrails.py` (`aplicar_guardrails`) e no schema `SaidaConsulta` (`src/agents/schemas.py`). As regras de bloqueio estão detalhadas em [Prompts e Schemas, Seção 5](/agentes/prompts-e-schemas.md#5-guardrails-de-saída-19).
 
 ### 5.3. Exemplos de Payloads de Saída
 
@@ -401,22 +410,29 @@ A camada de validação da API REST (`#19`/`#21`) e dos agentes (`#13`, `#15` e 
     "agente_medicamentos_condutas"
   ],
   "classificacao_risco": "ALERTA_RISCO_GRAVE",
-  "resumo_decisao": "ALERTA DE RISCO GRAVE: Não tome Ibuprofeno diante de suspeita de dengue. Anti-inflamatórios não esteroidais (AINEs) são contraindicados na dengue por aumentarem o risco de hemorragias e agravamento clínico. Priorize hidratação oral vigorosa, repouso e avaliação médica em unidade de saúde.",
+  "resumo_decisao": "ALERTA DE RISCO GRAVE: Não tome Ibuprofeno diante de suspeita de dengue. Anti-inflamatórios não esteroidais (AINEs) são contraindicados na dengue por aumentarem o risco de hemorragias e agravamento clínico. Diante de sinais de alarme, procure atendimento imediatamente.",
   "detalhamento_vacinal": null,
   "detalhamento_clinico_medicamentoso": {
-    "medicamento_avaliado": "Ibuprofeno",
+    "medicamentos_avaliados": [
+      {
+        "medicamento": "Ibuprofeno",
+        "status": "CONTRAINDICADO",
+        "justificativa": "AINEs são contraindicados na suspeita de dengue pelo risco de hemorragias.",
+        "evidencia_ids": ["EV-01"]
+      }
+    ],
     "doenca_ou_condicao_contexto": "Suspeita de dengue",
-    "status_uso": "CONTRAINDICADO",
     "condutas_seguras": [
-      "Não utilizar anti-inflamatórios não esteroidais (ex.: ibuprofeno, diclofenaco) nem ácido acetilsalicílico.",
-      "Iniciar hidratação oral imediata e frequente (água, soro de reidratação oral e líquidos).",
-      "Manter repouso e procurar avaliação médica em unidade de saúde para estadiamento clínico adequado."
+      {
+        "texto": "Não utilizar anti-inflamatórios não esteroidais (ex.: ibuprofeno, diclofenaco) nem ácido acetilsalicílico.",
+        "evidencia_ids": ["EV-01"]
+      }
     ],
     "sinais_de_alarme": [
-      "Dor abdominal intensa e contínua",
-      "Vômitos persistentes",
-      "Sangramento de mucosas (gengiva, nariz) ou manchas roxas",
-      "Tontura, queda de pressão ao levantar ou sonolência/irritabilidade"
+      { "texto": "Dor abdominal intensa e contínua", "evidencia_ids": ["EV-02"] },
+      { "texto": "Vômitos persistentes", "evidencia_ids": ["EV-02"] },
+      { "texto": "Sangramento de mucosas", "evidencia_ids": ["EV-02"] },
+      { "texto": "Queda de pressão ao levantar ou letargia", "evidencia_ids": ["EV-02"] }
     ]
   },
   "evidencias_oficiais": [

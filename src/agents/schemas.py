@@ -5,7 +5,9 @@ Implementam o contrato de ``docs/arquitetura/contrato-json-e-metadados-rag.md``:
 * ``EntradaConsulta``: payload de ``POST /api/v1/consultar`` (Seção 3);
 * ``SaidaEstruturadorRoteador``: saída do agente de entrada (Seção 4.1);
 * ``SaidaTriagemVacinal`` e ``SaidaMedicamentosCondutas``: envelope dos agentes
-  especialistas (Seção 4.2).
+  especialistas (Seção 4.2);
+* ``SaidaConsulta``: resposta ``200 OK`` da API, com as invariantes de
+  segurança da Seção 5.2 (consolidada por ``src/agents/guardrails.py``).
 
 A especificação comentada está em ``docs/agentes/prompts-e-schemas.md``. Os
 schemas de saída também são injetados nos prompts de sistema
@@ -388,22 +390,52 @@ class SaidaTriagemVacinal(_EnvelopeEspecialista):
         return bool(self.achados_estruturados.vacinas_pendentes)
 
 
-class AchadosMedicamentosCondutas(_Modelo):
-    medicamento_avaliado: str | None = None
-    doenca_ou_condicao_contexto: str | None = None
-    status_uso: StatusUso | None = None
-    condutas_seguras: list[str] = Field(default_factory=list)
-    sinais_de_alarme: list[str] = Field(default_factory=list)
-    evidencia_ids: list[str] = Field(default_factory=list)
-    resumo_agente: TextoNaoVazio
+class MedicamentoAvaliado(_Modelo):
+    medicamento: TextoNaoVazio
+    status: StatusUso
+    justificativa: TextoNaoVazio
+    evidencia_ids: list[str] = Field(min_length=1)
 
-    @model_validator(mode="after")
-    def _status_exige_medicamento(self) -> AchadosMedicamentosCondutas:
-        if (self.status_uso is None) != (self.medicamento_avaliado is None):
-            raise ValueError(
-                "medicamento_avaliado e status_uso devem vir juntos (ou ambos nulos)."
-            )
-        return self
+
+class OrientacaoCitada(_Modelo):
+    """Conduta ou sinal de alarme, sempre com os trechos oficiais que o sustentam."""
+
+    texto: TextoNaoVazio
+    evidencia_ids: list[str] = Field(min_length=1)
+
+
+class _ItensClinicos(_Modelo):
+    """Itens do agente de medicamentos, cada um com as próprias evidências."""
+
+    medicamentos_avaliados: list[MedicamentoAvaliado] = Field(
+        default_factory=list,
+        description="Cada medicamento consultado, com status e evidências.",
+    )
+    doenca_ou_condicao_contexto: str | None = None
+    condutas_seguras: list[OrientacaoCitada] = Field(default_factory=list)
+    sinais_de_alarme: list[OrientacaoCitada] = Field(default_factory=list)
+
+    def ids_citados(self) -> set[str]:
+        itens = [
+            *self.medicamentos_avaliados,
+            *self.condutas_seguras,
+            *self.sinais_de_alarme,
+        ]
+        return {ev for item in itens for ev in item.evidencia_ids}
+
+    def classificacoes(self) -> list[str]:
+        return [_CLASSIFICACAO_DO_STATUS[m.status] for m in self.medicamentos_avaliados]
+
+    def tem_orientacao(self) -> bool:
+        return bool(
+            self.medicamentos_avaliados
+            or self.condutas_seguras
+            or self.sinais_de_alarme
+        )
+
+
+class AchadosMedicamentosCondutas(_ItensClinicos):
+    resumo_agente: TextoNaoVazio
 
 
 class SaidaMedicamentosCondutas(_EnvelopeEspecialista):
@@ -415,15 +447,137 @@ class SaidaMedicamentosCondutas(_EnvelopeEspecialista):
     achados_estruturados: AchadosMedicamentosCondutas
 
     def _ids_citados(self) -> set[str]:
-        return set(self.achados_estruturados.evidencia_ids)
+        return self.achados_estruturados.ids_citados()
 
     def _classificacoes_dos_itens(self) -> list[str]:
-        status = self.achados_estruturados.status_uso
-        return [_CLASSIFICACAO_DO_STATUS[status]] if status else []
+        return self.achados_estruturados.classificacoes()
 
     def _tem_recomendacao(self) -> bool:
-        achados = self.achados_estruturados
-        return achados.status_uso is not None or bool(achados.condutas_seguras)
+        return self.achados_estruturados.tem_orientacao()
+
+
+# --- Resposta consolidada da API (Seção 5, issue #19) -----------------------
+
+# Rotas que só podem acompanhar a resposta fail-safe, e vice-versa.
+ROTAS_DE_ABSTINENCIA = frozenset({"fora_de_escopo", "evidencia_insuficiente"})
+ROTAS_COM_DETALHAMENTO_VACINAL = frozenset({"triagem_vacinal", "hibrida"})
+ROTAS_COM_DETALHAMENTO_CLINICO = frozenset(
+    {"interacao_medicamentosa", "condutas_doenca", "hibrida"}
+)
+
+
+class DetalhamentoVacinal(_Modelo):
+    vacinas_em_dia: list[str] = Field(default_factory=list)
+    vacinas_pendentes: list[VacinaAvaliada] = Field(default_factory=list)
+
+
+class DetalhamentoClinico(_ItensClinicos):
+    """Bloco clínico da resposta final; cada item cita as próprias evidências."""
+
+
+class MetadadosExecucao(_Modelo):
+    versao_pipeline: TextoNaoVazio
+    versao_prompt: str | None = None
+    versao_indice_rag: str | None = None
+    modelo_llm: str | None = None
+    latencia_ms: int = Field(ge=0)
+
+
+class SaidaConsulta(_Modelo):
+    """Payload ``200 OK`` de ``POST /api/v1/consultar`` (Seção 5.1).
+
+    Os validadores impõem as invariantes da Seção 5.2 sobre a resposta final:
+    é a última barreira antes de qualquer orientação chegar ao usuário.
+    """
+
+    request_id: UUID4
+    timestamp_resposta: Annotated[
+        str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+    ]
+    rota_acionada: RotaAcionada
+    agentes_executados: list[AgenteId]
+    classificacao_risco: ClassificacaoRisco
+    resumo_decisao: TextoNaoVazio
+    detalhamento_vacinal: DetalhamentoVacinal | None = None
+    detalhamento_clinico_medicamentoso: DetalhamentoClinico | None = None
+    evidencias_oficiais: list[EvidenciaRecuperada] = Field(default_factory=list)
+    disclaimer_medico: TextoNaoVazio
+    metadados_execucao: MetadadosExecucao
+
+    @model_validator(mode="after")
+    def _guardrails(self) -> SaidaConsulta:
+        if len(set(self.agentes_executados)) != len(self.agentes_executados):
+            raise ValueError("agentes_executados não pode ter itens repetidos.")
+        ids = [e.evidencia_id for e in self.evidencias_oficiais]
+        if len(set(ids)) != len(ids):
+            raise ValueError("evidencia_id repetido em evidencias_oficiais.")
+
+        vacinal = self.detalhamento_vacinal
+        clinico = self.detalhamento_clinico_medicamentoso
+
+        if self.classificacao_risco == "EVIDENCIA_INSUFICIENTE":
+            # Zero Evidence, Zero Recommendation (Seção 5.2, regra 1).
+            if self.rota_acionada not in ROTAS_DE_ABSTINENCIA:
+                raise ValueError(
+                    "EVIDENCIA_INSUFICIENTE exige rota evidencia_insuficiente "
+                    "ou fora_de_escopo."
+                )
+            if vacinal is not None or clinico is not None or self.evidencias_oficiais:
+                raise ValueError(
+                    "EVIDENCIA_INSUFICIENTE não pode trazer detalhamento nem evidências."
+                )
+            return self
+
+        if self.rota_acionada in ROTAS_DE_ABSTINENCIA:
+            raise ValueError(
+                f"A rota {self.rota_acionada} só aceita EVIDENCIA_INSUFICIENTE."
+            )
+        if not self.evidencias_oficiais:
+            raise ValueError(
+                "Classificação diferente de EVIDENCIA_INSUFICIENTE exige ao menos "
+                "uma evidência oficial."
+            )
+        if vacinal is None and clinico is None:
+            raise ValueError(
+                "Resposta com recomendação exige ao menos um detalhamento."
+            )
+        if vacinal is not None and self.rota_acionada not in (
+            ROTAS_COM_DETALHAMENTO_VACINAL
+        ):
+            raise ValueError(
+                f"A rota {self.rota_acionada} não aceita detalhamento_vacinal."
+            )
+        if clinico is not None and self.rota_acionada not in (
+            ROTAS_COM_DETALHAMENTO_CLINICO
+        ):
+            raise ValueError(
+                f"A rota {self.rota_acionada} não aceita "
+                "detalhamento_clinico_medicamentoso."
+            )
+
+        citados: set[str] = set()
+        classificacoes: list[str] = []
+        if vacinal is not None:
+            for vacina in vacinal.vacinas_pendentes:
+                citados.update(vacina.evidencia_ids)
+                classificacoes.append(_CLASSIFICACAO_DO_STATUS[vacina.status])
+        if clinico is not None:
+            citados.update(clinico.ids_citados())
+            classificacoes.extend(clinico.classificacoes())
+        faltando = citados - set(ids)
+        if faltando:
+            raise ValueError(f"evidencia_ids sem evidência correspondente: {faltando}.")
+
+        exigida = maior_severidade(classificacoes)
+        if exigida != "EVIDENCIA_INSUFICIENTE" and (
+            SEVERIDADE[self.classificacao_risco] < SEVERIDADE[exigida]
+        ):
+            # Precedência máxima de severidade (Seção 5.2, regra 2).
+            raise ValueError(
+                f"classificacao_risco deve ser pelo menos {exigida} "
+                "pelos itens avaliados."
+            )
+        return self
 
 
 SCHEMA_SAIDA_POR_AGENTE: dict[str, type[BaseModel]] = {
