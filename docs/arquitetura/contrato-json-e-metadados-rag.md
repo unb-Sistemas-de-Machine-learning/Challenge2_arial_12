@@ -387,7 +387,7 @@ A implementação está em `src/agents/guardrails.py` (`aplicar_guardrails`) e n
       "score_similaridade": 0.89
     }
   ],
-  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um assistente informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não substitui consulta pré-natal ou avaliação em unidade de saúde (UBS) e não prescreve medicamentos ou vacinas.",
+  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não substitui avaliação por médico, farmacêutico ou unidade básica de saúde (UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
   "metadados_execucao": {
     "versao_pipeline": "v1.0.0",
     "versao_prompt": "prompts-v1.2",
@@ -459,7 +459,7 @@ A implementação está em `src/agents/guardrails.py` (`aplicar_guardrails`) e n
       "score_similaridade": 0.90
     }
   ],
-  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um assistente informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não substitui consulta profissional e não prescreve medicamentos. Em caso de sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
+  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não substitui avaliação por médico, farmacêutico ou unidade básica de saúde (UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
   "metadados_execucao": {
     "versao_pipeline": "v1.0.0",
     "versao_prompt": "prompts-v1.2",
@@ -483,7 +483,7 @@ A implementação está em `src/agents/guardrails.py` (`aplicar_guardrails`) e n
   "detalhamento_vacinal": null,
   "detalhamento_clinico_medicamentoso": null,
   "evidencias_oficiais": [],
-  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um assistente informativo com recorte inicial focado no calendário vacinal adulto/gestante e protocolos selecionados (dengue, malária e gripe). Ele não substitui atendimento médico ou farmacêutico.",
+  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não substitui avaliação por médico, farmacêutico ou unidade básica de saúde (UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
   "metadados_execucao": {
     "versao_pipeline": "v1.0.0",
     "versao_prompt": "prompts-v1.2",

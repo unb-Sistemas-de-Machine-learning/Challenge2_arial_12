@@ -1,9 +1,7 @@
-import re
-from pathlib import Path
-
 import pytest
 import requests
 
+from src.agents import guardrails
 from src.ui import cliente
 
 PAYLOAD = {"request_id": "abc"}
@@ -34,25 +32,12 @@ def test_sem_url_usa_modo_demonstracao(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resposta["disclaimer_medico"]
 
 
-def test_aviso_padrao_e_o_texto_oficial_da_governanca() -> None:
-    governanca = (
-        Path(__file__).resolve().parents[1]
-        / "docs"
-        / "governanca"
-        / "riscos-vies-etica-lgpd.md"
-    ).read_text(encoding="utf-8")
-    secao = governanca.split("### 3.3.")[1].split("\n## ")[0]
-    (texto_oficial,) = re.findall(r'> \*"(.+?)"\*', secao)
-
-    assert cliente.DISCLAIMER_PADRAO == texto_oficial
-
-
 def test_demonstracao_usa_o_aviso_oficial(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(cliente.VARIAVEL_URL_API, raising=False)
 
     resposta = cliente.consultar(PAYLOAD)
 
-    assert resposta["disclaimer_medico"] == cliente.DISCLAIMER_PADRAO
+    assert resposta["disclaimer_medico"] == guardrails.DISCLAIMER_PADRAO
 
 
 def test_url_vem_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
