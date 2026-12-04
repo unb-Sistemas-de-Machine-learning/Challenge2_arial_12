@@ -156,7 +156,8 @@ def test_selo_fora_do_contrato_aparece_em_cinza_sem_quebrar(
     app.button[0].click().run()
 
     assert not app.exception
-    assert _tem_selo(app, "VALOR_NOVO", "gray")
+    # O "_" aparece como veio (escapado), sem virar itálico.
+    assert _tem_selo(app, "VALOR\\_NOVO", "gray")
 
 
 def test_cor_principal_do_tema_nao_repete_cor_de_selo() -> None:
@@ -309,8 +310,15 @@ def test_cor_do_status_segue_a_regra_do_contrato(
         {
             "classificacao_risco": "ORIENTACAO_GERAL",
             "detalhamento_vacinal": {
-                "vacinas_pendentes": [{"vacina": "Vacina fictícia A", "status": status}]
+                "vacinas_pendentes": [
+                    {
+                        "vacina": "Vacina fictícia A",
+                        "status": status,
+                        "evidencia_ids": ["EV-01"],
+                    }
+                ]
             },
+            "evidencias_oficiais": [_evidencia_ficticia()],
         },
     )
 
@@ -328,13 +336,18 @@ def test_status_fora_do_contrato_aparece_em_cinza(
             "classificacao_risco": "ORIENTACAO_GERAL",
             "detalhamento_clinico_medicamentoso": {
                 "medicamentos_avaliados": [
-                    {"medicamento": "Medicamento fictício A", "status": "VALOR_NOVO"}
+                    {
+                        "medicamento": "Medicamento fictício A",
+                        "status": "VALOR_NOVO",
+                        "evidencia_ids": ["EV-01"],
+                    }
                 ],
             },
+            "evidencias_oficiais": [_evidencia_ficticia()],
         },
     )
 
-    assert _etiquetas(app)[1] == _etiqueta("VALOR_NOVO", "gray")
+    assert _etiquetas(app)[1] == _etiqueta("VALOR\\_NOVO", "gray")
 
 
 def test_evidencia_insuficiente_nunca_mostra_recomendacao(
@@ -432,6 +445,7 @@ def test_remedio_sem_nada_e_orientacao_fora_do_molde_sao_ignorados(
                 ],
                 "sinais_de_alarme": "texto",
             },
+            "evidencias_oficiais": [_evidencia_ficticia()],
         },
     )
 
@@ -458,6 +472,7 @@ def test_um_remedio_usa_o_titulo_no_singular(
                     }
                 ],
             },
+            "evidencias_oficiais": [_evidencia_ficticia()],
         },
     )
 
@@ -583,7 +598,7 @@ def test_metadado_fora_do_contrato_aparece_como_veio(
     )
 
     (bloco,) = _blocos_de_evidencia(app)
-    assert bloco.label == "EV-01 · ORGAO_NOVO · Documento fictício de teste 1"
+    assert bloco.label == "EV-01 · ORGAO\\_NOVO · Documento fictício de teste 1"
     assert [c.value for c in bloco.caption] == ["nova"]
 
 
@@ -718,3 +733,152 @@ def test_checklist_envia_covid_e_vsr_no_historico(app: AppTest) -> None:
         "covid_19",
         "vsr",
     ]
+
+
+# --- Correções do teste manual (subtask 12) ---
+
+
+def _orientacao_ficticia(texto: str, *ids: str) -> dict:
+    return {"texto": texto, "evidencia_ids": list(ids)}
+
+
+def _resposta_de_condutas(*condutas: dict, evidencias: list | None = None) -> dict:
+    return {
+        "classificacao_risco": "ORIENTACAO_GERAL",
+        "detalhamento_clinico_medicamentoso": {"condutas_seguras": list(condutas)},
+        "evidencias_oficiais": (
+            [_evidencia_ficticia()] if evidencias is None else evidencias
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [(), ("EV-99",), ("EV-01", "EV-99")],
+    ids=["sem_codigo", "codigo_inexistente", "um_bom_e_um_inexistente"],
+)
+def test_conduta_sem_fonte_na_tela_fica_escondida(
+    monkeypatch: pytest.MonkeyPatch, ids: tuple[str, ...]
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        _resposta_de_condutas(
+            _orientacao_ficticia("Conduta fictícia com fonte.", "EV-01"),
+            _orientacao_ficticia("Conduta fictícia sem fonte.", *ids),
+        ),
+    )
+
+    assert "- Conduta fictícia com fonte. (EV-01)" in _markdowns(app)
+    assert not any("sem fonte" in t for t in _markdowns(app))
+
+
+def test_fonte_sem_trecho_nao_conta_como_fonte(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A evidência sem trecho não aparece; o item que só cita ela também não.
+    app = _consultar_com(
+        monkeypatch,
+        _resposta_de_condutas(
+            _orientacao_ficticia("Conduta fictícia.", "EV-01"),
+            evidencias=[_evidencia_ficticia(trecho_literal="")],
+        ),
+    )
+
+    assert _blocos(app) == []
+
+
+def test_remedio_e_vacina_sem_fonte_ficam_escondidos(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "ORIENTACAO_GERAL",
+            "rota_acionada": "hibrida",
+            "detalhamento_vacinal": {
+                "vacinas_em_dia": ["Vacina fictícia Z"],
+                "vacinas_pendentes": [
+                    {"vacina": "Vacina fictícia A", "status": "INDICADA"}
+                ],
+            },
+            "detalhamento_clinico_medicamentoso": {
+                "medicamentos_avaliados": [
+                    {
+                        "medicamento": "Medicamento fictício A",
+                        "status": "INDICADO",
+                        "evidencia_ids": ["EV-99"],
+                    }
+                ],
+                "doenca_ou_condicao_contexto": "Condição fictícia de teste",
+            },
+            "evidencias_oficiais": [_evidencia_ficticia()],
+        },
+    )
+    textos = _markdowns(app)
+
+    # Vacinas em dia não têm fonte no contrato e continuam aparecendo.
+    assert _blocos(app) == ["#### Vacinas"]
+    assert "**Em dia:** Vacina fictícia Z" in textos
+    assert "**Vacina fictícia A**" not in textos
+    # Sem item com fonte, o contexto sozinho não abre o bloco clínico.
+    assert "**Medicamento fictício A**" not in textos
+
+
+def test_texto_da_api_nao_vira_formatacao(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        _resposta_de_condutas(
+            _orientacao_ficticia("Texto com **negrito** e $x$.", "EV-01"),
+            _orientacao_ficticia("# Texto que parece título", "EV-01"),
+            _orientacao_ficticia("Texto com [link](http://exemplo.invalid).", "EV-01"),
+            _orientacao_ficticia("- Texto que parece lista", "EV-01"),
+        ),
+    )
+
+    (topicos,) = [t for t in _markdowns(app) if t.startswith("- ")]
+    assert topicos.splitlines() == [
+        r"- Texto com \*\*negrito\*\* e \$x\$. (EV-01)",
+        r"- \# Texto que parece título (EV-01)",
+        r"- Texto com \[link\](http://exemplo.invalid). (EV-01)",
+        r"- \- Texto que parece lista (EV-01)",
+    ]
+
+
+def test_resumo_nome_justificativa_e_aviso_da_api_sao_escapados(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    app = _consultar_com(
+        monkeypatch,
+        {
+            "classificacao_risco": "INDICADA",
+            "resumo_decisao": "Resumo com _itálico_.",
+            "detalhamento_vacinal": {
+                "vacinas_pendentes": [
+                    {
+                        "vacina": "Vacina *fictícia*",
+                        "status": "INDICADA",
+                        "justificativa": "Justificativa com <b>tag</b>.",
+                        "evidencia_ids": ["EV-01"],
+                    }
+                ]
+            },
+            "evidencias_oficiais": [_evidencia_ficticia()],
+            "disclaimer_medico": "Aviso fictício com ~~risco~~.",
+        },
+    )
+    textos = _markdowns(app)
+
+    assert r"Resumo com \_itálico\_." in textos
+    assert r"**Vacina \*fictícia\***" in textos
+    assert r"Justificativa com \<b\>tag\</b\>." in textos
+    assert app.warning[0].value == r"Aviso fictício com \~\~risco\~\~."
+
+
+def test_texto_comum_sai_igual(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Ponto, hífen no meio, parênteses e acentos não ganham barra.
+    texto = "Conduta fictícia (teste) com hífen-no-meio, 1. e ação."
+    app = _consultar_com(
+        monkeypatch, _resposta_de_condutas(_orientacao_ficticia(texto, "EV-01"))
+    )
+
+    assert f"- {texto} (EV-01)" in _markdowns(app)

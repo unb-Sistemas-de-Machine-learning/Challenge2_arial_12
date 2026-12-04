@@ -17,6 +17,7 @@ from src.agents.guardrails import DISCLAIMER_PADRAO
 VARIAVEL_URL_API = "EVIDENCIA_API_URL"
 ROTA_CONSULTAR = "/api/v1/consultar"
 TIMEOUT_SEGUNDOS = 90
+FORMATO_INVALIDO = "A API devolveu uma resposta em formato inválido."
 
 
 class ErroConsulta(Exception):
@@ -97,6 +98,10 @@ def consultar(payload: dict, base_url: str | None = None) -> dict:
         raise ErroConsulta(_mensagem_de_erro(resposta))
 
     try:
-        return resposta.json()
+        corpo = resposta.json()
     except ValueError as exc:
-        raise ErroConsulta("A API devolveu uma resposta em formato inválido.") from exc
+        raise ErroConsulta(FORMATO_INVALIDO) from exc
+    # A tela lê a resposta como objeto; lista, nulo ou texto quebrariam o painel.
+    if not isinstance(corpo, dict):
+        raise ErroConsulta(FORMATO_INVALIDO)
+    return corpo

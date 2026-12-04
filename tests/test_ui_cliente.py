@@ -91,3 +91,16 @@ def test_api_fora_do_ar(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(cliente.ErroConsulta, match="Não foi possível conectar"):
         cliente.consultar(PAYLOAD, base_url="http://api")
+
+
+@pytest.mark.parametrize("corpo", [ValueError(), [1, 2], None, "texto", 3])
+def test_resposta_que_nao_e_objeto_vira_formato_invalido(
+    monkeypatch: pytest.MonkeyPatch, corpo: object
+) -> None:
+    # A tela lê a resposta como objeto: o resto viraria traceback no painel.
+    monkeypatch.setattr(
+        cliente.requests, "post", lambda *a, **k: RespostaFalsa(200, corpo)
+    )
+
+    with pytest.raises(cliente.ErroConsulta, match="formato inválido"):
+        cliente.consultar(PAYLOAD, base_url="http://api")

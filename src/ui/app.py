@@ -11,6 +11,7 @@ tópicos, a evidência oficial e o aviso médico, conforme a Seção 5 do contra
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -218,9 +219,9 @@ def exibir_selo(classificacao: str, resumo: str) -> None:
         (classificacao, COR_SELO_DESCONHECIDO, ICONE_SELO_DESCONHECIDO),
     )
     with st.container(border=True):
-        st.badge(nome, icon=icone, color=cor)
+        st.badge(_escapar(nome), icon=icone, color=cor)
         if resumo:
-            st.write(resumo)
+            st.markdown(_escapar(resumo))
 
 
 def _texto(valor: object) -> str:
@@ -235,29 +236,61 @@ def _textos(valor: object) -> list[str]:
     return [texto for texto in map(_texto, valor) if texto]
 
 
-def _itens_avaliados(valor: object, campo_nome: str) -> list[dict]:
+# Símbolos que formatam no meio de um texto curto. Ponto, hífen e parênteses
+# ficam de fora para o texto não encher de barras; o marcador de lista no
+# começo da linha é tratado à parte.
+SIMBOLOS_EM_TEXTO = set("\\`*_{}[]<>#|~$")
+_MARCADOR_DE_LISTA = re.compile(r"^(\s*)([-+]|\d+[.)])", re.MULTILINE)
+
+
+def _escapar(texto: str) -> str:
+    """O texto vindo da API, para aparecer como está, sem virar formatação.
+
+    Sem isso, ``**`` vira negrito, ``$x$`` vira fórmula, ``#`` vira título e
+    ``[texto](url)`` vira link clicável.
+    """
+    escapado = "".join(f"\\{c}" if c in SIMBOLOS_EM_TEXTO else c for c in texto)
+    return _MARCADOR_DE_LISTA.sub(r"\1\\\2", escapado)
+
+
+def _com_fonte(item: dict, fontes: set[str]) -> bool:
+    """Se o item cita ao menos uma fonte, e todas estão entre as mostradas.
+
+    Contrato, Seção 5.1: todo item cita ao menos uma evidência existente. A API
+    já barra o item sem fonte; a tela esconde de novo, como segunda proteção.
+    """
+    ids = _textos(item.get("evidencia_ids"))
+    return bool(ids) and set(ids) <= fontes
+
+
+def _itens_avaliados(valor: object, campo_nome: str, fontes: set[str]) -> list[dict]:
     """Os itens avaliados (vacinas ou remédios) que têm algo para mostrar.
 
-    Ignora o campo se ele não for lista e os itens que não são objeto ou que
-    vêm sem nome, status e justificativa.
+    Ignora o campo se ele não for lista e os itens que não são objeto, que vêm
+    sem nome, status e justificativa, ou que não têm fonte na tela.
     """
     return [
         item
         for item in (valor if isinstance(valor, list) else [])
         if isinstance(item, dict)
         and any(_texto(item.get(c)) for c in (campo_nome, "status", "justificativa"))
+        and _com_fonte(item, fontes)
     ]
 
 
-def _orientacoes(valor: object) -> list[tuple[str, list[str]]]:
+def _orientacoes(valor: object, fontes: set[str]) -> list[tuple[str, list[str]]]:
     """(texto, códigos das fontes) de cada conduta ou sinal de alarme.
 
     Cada item vem como ``{texto, evidencia_ids}`` (contrato, Seção 5.1). O que
-    vier fora desse molde, como texto solto, é ignorado.
+    vier fora desse molde, como texto solto, ou sem fonte na tela, é ignorado.
     """
     orientacoes = []
     for item in valor if isinstance(valor, list) else []:
-        if isinstance(item, dict) and (texto := _texto(item.get("texto"))):
+        if (
+            isinstance(item, dict)
+            and (texto := _texto(item.get("texto")))
+            and _com_fonte(item, fontes)
+        ):
             orientacoes.append((texto, _textos(item.get("evidencia_ids"))))
     return orientacoes
 
@@ -265,7 +298,7 @@ def _orientacoes(valor: object) -> list[tuple[str, list[str]]]:
 def _topicos_com_fonte(orientacoes: list[tuple[str, list[str]]]) -> str:
     """Um tópico por orientação, com os códigos das fontes no fim."""
     return "\n".join(
-        f"- {texto} ({', '.join(ids)})" if ids else f"- {texto}"
+        f"- {_escapar(texto)} ({_escapar(', '.join(ids))})"
         for texto, ids in orientacoes
     )
 
@@ -277,13 +310,13 @@ def exibir_status(status: str) -> None:
         _, cor, icone = SELOS[selo]
     else:
         nome, cor, icone = status, COR_SELO_DESCONHECIDO, ICONE_SELO_DESCONHECIDO
-    st.badge(nome, icon=icone, color=cor)
+    st.badge(_escapar(nome), icon=icone, color=cor)
 
 
 def exibir_fontes(evidencia_ids: list[str]) -> None:
     if evidencia_ids:
         rotulo = "Fonte" if len(evidencia_ids) == 1 else "Fontes"
-        st.caption(f"{rotulo}: {', '.join(evidencia_ids)}")
+        st.caption(f"{rotulo}: {_escapar(', '.join(evidencia_ids))}")
 
 
 def exibir_item_avaliado(item: dict, campo_nome: str) -> None:
@@ -293,26 +326,28 @@ def exibir_item_avaliado(item: dict, campo_nome: str) -> None:
         exibir_status(status)
     nome = _texto(item.get(campo_nome))
     if nome:
-        st.markdown(f"**{nome}**")
+        st.markdown(f"**{_escapar(nome)}**")
     justificativa = _texto(item.get("justificativa"))
     if justificativa:
-        st.write(justificativa)
+        st.markdown(_escapar(justificativa))
     exibir_fontes(_textos(item.get("evidencia_ids")))
 
 
-def exibir_vacinas(detalhamento: object) -> None:
+def exibir_vacinas(detalhamento: object, fontes: set[str]) -> None:
     """Bloco "Vacinas": as em dia e as pendentes, cada uma com seu status."""
     if not isinstance(detalhamento, dict):
         return
     em_dia = _textos(detalhamento.get("vacinas_em_dia"))
-    pendentes = _itens_avaliados(detalhamento.get("vacinas_pendentes"), "vacina")
+    pendentes = _itens_avaliados(
+        detalhamento.get("vacinas_pendentes"), "vacina", fontes
+    )
     if not em_dia and not pendentes:
         return
 
     with st.container(border=True):
         st.markdown("#### Vacinas")
         if em_dia:
-            st.markdown(f"**Em dia:** {', '.join(em_dia)}")
+            st.markdown(f"**Em dia:** {_escapar(', '.join(em_dia))}")
         if pendentes:
             st.markdown("**Pendentes**")
         for vacina in pendentes:
@@ -328,17 +363,18 @@ def _titulo_clinico(medicamentos: list[dict]) -> str:
     return "#### Remédios e condutas"
 
 
-def exibir_clinico(detalhamento: object) -> None:
+def exibir_clinico(detalhamento: object, fontes: set[str]) -> None:
     """Bloco dos remédios e das condutas, cada item com a própria fonte."""
     if not isinstance(detalhamento, dict):
         return
     medicamentos = _itens_avaliados(
-        detalhamento.get("medicamentos_avaliados"), "medicamento"
+        detalhamento.get("medicamentos_avaliados"), "medicamento", fontes
     )
     contexto = _texto(detalhamento.get("doenca_ou_condicao_contexto"))
-    condutas = _orientacoes(detalhamento.get("condutas_seguras"))
-    sinais = _orientacoes(detalhamento.get("sinais_de_alarme"))
-    if not any((medicamentos, contexto, condutas, sinais)):
+    condutas = _orientacoes(detalhamento.get("condutas_seguras"), fontes)
+    sinais = _orientacoes(detalhamento.get("sinais_de_alarme"), fontes)
+    # O contexto sozinho não é recomendação e não abre o bloco.
+    if not any((medicamentos, condutas, sinais)):
         return
 
     with st.container(border=True):
@@ -346,7 +382,7 @@ def exibir_clinico(detalhamento: object) -> None:
         for medicamento in medicamentos:
             exibir_item_avaliado(medicamento, "medicamento")
         if contexto:
-            st.markdown(f"**Contexto:** {contexto}")
+            st.markdown(f"**Contexto:** {_escapar(contexto)}")
         if condutas:
             st.markdown("**O que fazer**")
             st.markdown(_topicos_com_fonte(condutas))
@@ -365,13 +401,17 @@ def _citacao_literal(trecho: str) -> str:
     return "\n".join(f"> {linha}" for linha in escapado.splitlines())
 
 
-def exibir_evidencias(evidencias: object) -> None:
-    """Parte "Evidência oficial": um bloco que abre e fecha por evidência."""
-    evidencias = [
+def _evidencias_mostradas(evidencias: object) -> list[dict]:
+    """As evidências que aparecem na tela: objeto com trecho literal."""
+    return [
         evidencia
         for evidencia in (evidencias if isinstance(evidencias, list) else [])
         if isinstance(evidencia, dict) and _texto(evidencia.get("trecho_literal"))
     ]
+
+
+def exibir_evidencias(evidencias: list[dict]) -> None:
+    """Parte "Evidência oficial": um bloco que abre e fecha por evidência."""
     if not evidencias:
         return
 
@@ -386,34 +426,37 @@ def exibir_evidencias(evidencias: object) -> None:
                 ORGAOS.get(orgao, orgao),
                 _texto(evidencia.get("titulo_documento")),
             ]
-            with st.expander(" · ".join(parte for parte in titulo if parte)):
+            with st.expander(_escapar(" · ".join(parte for parte in titulo if parte))):
                 st.markdown(_citacao_literal(_texto(evidencia["trecho_literal"])))
                 origem = [
                     CATEGORIAS.get(categoria, categoria),
                     f"seção {SECOES.get(secao, secao)}" if secao else "",
                 ]
                 if any(origem):
-                    st.caption(" · ".join(parte for parte in origem if parte))
+                    st.caption(_escapar(" · ".join(p for p in origem if p)))
 
 
 def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     st.divider()
     st.subheader("Resultado")
     classificacao = str(resposta.get("classificacao_risco") or "EVIDENCIA_INSUFICIENTE")
-    exibir_selo(classificacao, resposta.get("resumo_decisao") or "")
+    exibir_selo(classificacao, _texto(resposta.get("resumo_decisao")))
 
     # Sem evidência, sem recomendação (Seção 5.2, regra 1): mesmo que a resposta
     # traga detalhamento por engano, o painel não o mostra.
     if classificacao != "EVIDENCIA_INSUFICIENTE":
-        exibir_vacinas(resposta.get("detalhamento_vacinal"))
-        exibir_clinico(resposta.get("detalhamento_clinico_medicamentoso"))
-        exibir_evidencias(resposta.get("evidencias_oficiais"))
+        # Só aparece o item cuja fonte também aparece (Seção 5.1).
+        evidencias = _evidencias_mostradas(resposta.get("evidencias_oficiais"))
+        fontes = {_texto(e.get("evidencia_id")) for e in evidencias} - {""}
+        exibir_vacinas(resposta.get("detalhamento_vacinal"), fontes)
+        exibir_clinico(resposta.get("detalhamento_clinico_medicamentoso"), fontes)
+        exibir_evidencias(evidencias)
 
     # Aviso médico junto ao resultado, em todos os selos (governança, seção 3.3).
     # O da API tem prioridade; sem ele, vale o texto oficial. Amarelo porque
     # nenhum selo usa essa cor.
     aviso = _texto(resposta.get("disclaimer_medico")) or DISCLAIMER_PADRAO
-    st.warning(aviso, icon=":material/medical_information:")
+    st.warning(_escapar(aviso), icon=":material/medical_information:")
 
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):
