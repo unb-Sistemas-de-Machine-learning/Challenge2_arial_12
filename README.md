@@ -152,6 +152,41 @@ uv run --env-file .env python -m src.eval.roteamento
 
 Detalhes em [Prompts e Schemas dos Agentes](docs/agentes/prompts-e-schemas.md).
 
+## Benchmark LLM puro × Multiagentes + RAG (MLflow)
+
+O benchmark (`src/eval/benchmark.py`) roda os casos do golden dataset em duas
+arquiteturas com o mesmo LLM, o LLM sozinho e o sistema multiagentes com RAG e
+guardrails, e registra parâmetros, métricas e artefatos no MLflow Tracking.
+Ele precisa da chave do LLM no `.env` e da base vetorial gerada pela ingestão:
+
+```sh
+uv run --env-file .env python -m src.eval.benchmark --pausa 10
+```
+
+Sem `MLFLOW_TRACKING_URI`, os runs ficam em `mlruns/mlflow.db`. Para abrir a
+interface do MLflow em `http://localhost:5000`:
+
+```sh
+uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db
+```
+
+A tabela e o gráfico comparativos ficam em `resultados/benchmark/`. Para
+atualizar os da documentação, use `--saida docs/avaliacao/benchmark`. Uma rodada
+completa gasta boa parte da cota diária de tokens do Groq. Se a cota acabar no
+meio, `--retomar <resultados.json>` executa só os casos que faltaram, e
+`--aguardar-cota <horas>` espera a cota liberar. Detalhes em
+[Benchmark LLM Puro × Multiagentes + RAG](docs/avaliacao/benchmark-llm-puro-vs-rag.md).
+
+Os registros da issue #18 ficam só no MLflow local. Para levar a rodada oficial
+a outro servidor MLflow (issues #20, #21 e #37), sem chamar o LLM:
+
+```sh
+MLFLOW_TRACKING_URI=http://<servidor>:5000 uv run python -m src.eval.benchmark \
+  --registrar-resultados docs/avaliacao/benchmark/resultados.json
+```
+
+Veja [MLflow: Registro Local e Passagem para a Nuvem](docs/arquitetura/mlflow-local-e-nuvem.md).
+
 ## Verificações locais
 
 O GitHub Actions roda as mesmas verificações em cada pull request.

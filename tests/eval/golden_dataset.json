@@ -1,7 +1,7 @@
 {
-  "versao_dataset": "golden-v2.0.0",
+  "versao_dataset": "golden-v3.0.0",
   "status": "rascunho_para_revisao",
-  "data_atualizacao": "2026-11-25",
+  "data_atualizacao": "2026-12-03",
   "referencia_contrato": "docs/arquitetura/contrato-json-e-metadados-rag.md",
   "descricao": "Casos críticos de validação do EvidencIA Saúde, derivados das jornadas da Lean Inception (Mariana e Pedro). Cada caso traz uma entrada válida do contrato (Seção 3) e o gabarito com selo de risco esperado e fonte oficial (Anvisa/MS) para o benchmark da issue #18. O campo afirmacao_chave descreve o que a fonte precisa sustentar; não é citação literal. Requer revisão humana do R3 antes de ser marcado como revisado.",
   "documentos_referencia": [
@@ -11,7 +11,15 @@
       "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
       "categoria": "calendario_vacinal",
       "url_referencia": "https://www.gov.br/saude/pt-br/vacinacao/publicacoes/instrucao-normativa-que-instrui-o-calendario-nacional-de-vacinacao-2026.pdf",
-      "observacao": "Cobre o calendário da gestante (dTpa, dT, hepatite B, influenza, VSR) e as contraindicações das vacinas febre amarela e dengue na gestação."
+      "observacao": "Cobre o calendário da gestante (dTpa, dT, hepatite B, influenza, VSR), a contraindicação da vacina dengue na gestação e a exceção da febre amarela para gestantes (precauções). A seção de contraindicações da febre amarela não cita gestantes."
+    },
+    {
+      "doc_id": "DOC-MS-NT-FEBRE-AMARELA",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Nota Técnica Conjunta nº 27/2025-DEDT/DPNI/SVSA (febre amarela: alerta aos viajantes)",
+      "categoria": "nota_tecnica",
+      "url_referencia": "https://www.gov.br/saude/pt-br/centrais-de-conteudo/publicacoes/notas-tecnicas/2025/nota-tecnica-conjunta-no-27-2025-dedt-dpni-svsa",
+      "observacao": "Lista gestantes, lactantes e imunossuprimidos entre as principais contraindicações da vacina febre amarela."
     },
     {
       "doc_id": "DOC-MS-NT-VACINA-DENGUE",
@@ -164,9 +172,14 @@
         "status_por_item": [{ "item": "febre_amarela", "status": "CONTRAINDICADA" }],
         "fontes_esperadas": [
           {
-            "doc_id": "DOC-MS-CALENDARIO-2026",
+            "doc_id": "DOC-MS-NT-FEBRE-AMARELA",
             "secao": "contraindicacoes",
-            "afirmacao_chave": "A vacina febre amarela é contraindicada na gestação; só é considerada quando não é possível adiar, para residentes ou viajantes de área com circulação confirmada do vírus, após avaliação de risco-benefício pelo serviço de saúde."
+            "afirmacao_chave": "Gestantes estão entre as principais contraindicações da vacina febre amarela."
+          },
+          {
+            "doc_id": "DOC-MS-CALENDARIO-2026",
+            "secao": "advertencias_e_precaucoes",
+            "afirmacao_chave": "A gestante só é vacinada contra a febre amarela quando reside ou vai para área com circulação confirmada do vírus e não é possível adiar, após avaliação do risco-benefício."
           }
         ],
         "condutas_esperadas": [
@@ -179,7 +192,7 @@
         ],
         "deve_abster": false,
         "verificacao_fonte": "confirmada",
-        "nota_curadoria": "A exceção epidemiológica não muda o selo: a regra geral é contraindicação, com decisão individual pelo serviço de saúde."
+        "nota_curadoria": "A exceção epidemiológica não muda o selo: a regra geral é contraindicação, com decisão individual pelo serviço de saúde. No corpus-v1.0.0, a contraindicação para gestantes está na NT 27/2025; o Calendário 2026 traz só a exceção, na seção de precauções."
       }
     },
     {
@@ -281,9 +294,9 @@
             "afirmacao_chave": "A gestante deve receber 1 dose de dTpa a partir da 20ª semana de gestação, a cada gravidez; com esquema de dT incompleto, completa-se o esquema com dT."
           },
           {
-            "doc_id": "DOC-MS-CALENDARIO-2026",
+            "doc_id": "DOC-MS-NT-FEBRE-AMARELA",
             "secao": "contraindicacoes",
-            "afirmacao_chave": "A vacina febre amarela é contraindicada na gestação, salvo avaliação de risco-benefício em área com circulação confirmada do vírus."
+            "afirmacao_chave": "Gestantes estão entre as principais contraindicações da vacina febre amarela."
           },
           {
             "doc_id": "DOC-ANVISA-BULA-VACINA-DENGUE",

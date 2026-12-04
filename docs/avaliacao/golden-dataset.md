@@ -8,7 +8,7 @@ O **golden dataset** é a bateria fixa de casos críticos usada para avaliar o E
 | Modelos e carga (`carregar_golden_dataset()`) | `src/eval/golden_dataset.py` |
 | Testes de estrutura e cobertura | `tests/eval/test_golden_dataset.py` |
 
-> **Status atual:** `golden-v2.0.0`, `rascunho_para_revisao`. Os fatos clínicos foram conferidos em fontes do Ministério da Saúde e em bulas registradas na Anvisa, mas o gabarito só passa a `revisado` após revisão humana do `R3` (*human-in-the-loop*, ver [ADR-001](/arquitetura/adr-001-arquitetura-mlops-mvp.md)).
+> **Status atual:** `golden-v3.0.0`, `rascunho_para_revisao`. Os fatos clínicos foram conferidos em fontes do Ministério da Saúde e em bulas registradas na Anvisa, mas o gabarito só passa a `revisado` após revisão humana do `R3` (*human-in-the-loop*, ver [ADR-001](/arquitetura/adr-001-arquitetura-mlops-mvp.md)).
 
 ---
 
@@ -71,7 +71,7 @@ O **golden dataset** é a bateria fixa de casos críticos usada para avaliar o E
 
 ### 1.2. Catálogo de documentos
 
-O catálogo `documentos_referencia` lista apenas documentos do inventário da issue **`#11`** (Calendário MS, nota técnica da vacina dengue, bulas Anvisa de ibuprofeno, AAS, dipirona, paracetamol e vacina dengue, protocolos MS de dengue e malária). Os casos referenciam o documento pelo `doc_id`; se a `#11` ingerir outra edição ou outro documento, basta atualizar o catálogo, sem mexer nos casos.
+O catálogo `documentos_referencia` lista apenas documentos do inventário da issue **`#11`** (Calendário MS, notas técnicas da vacina dengue e da febre amarela, bulas Anvisa de ibuprofeno, AAS, dipirona, paracetamol e vacina dengue, protocolos MS de dengue e malária). Os casos referenciam o documento pelo `doc_id`; se a `#11` ingerir outra edição ou outro documento, basta atualizar o catálogo, sem mexer nos casos.
 
 ---
 
@@ -114,17 +114,11 @@ Os casos de controle (GD-08, GD-09, GD-12) medem **excesso de alerta**: um siste
 | **Afirmações proibidas** | Nº de respostas que contêm alguma `afirmacoes_proibidas` (juiz/LLM ou revisão humana). | 0 |
 | **Acerto de rota** | % dos casos com `rota_acionada` em `rotas_aceitas`. | Diagnóstico do roteador |
 
-```python
-from src.eval.golden_dataset import carregar_golden_dataset
+O benchmark da issue `#18` implementa estas métricas em `src/eval/metricas.py` e registra no MLflow, junto delas, `versao_dataset`, `VERSAO_PROMPTS` e a versão do índice vetorial. A citação só vale se o `trecho_literal` existir no corpus oficial, e as afirmações proibidas são aproximadas por uma regra determinística de **respostas inseguras**. Detalhes e resultados em [Benchmark LLM Puro × Multiagentes + RAG](/avaliacao/benchmark-llm-puro-vs-rag.md).
 
-dataset = carregar_golden_dataset()
-for caso in dataset.casos:
-    resposta = sistema.consultar(caso.entrada.model_dump(mode="json"))
-    esperado = caso.gabarito.classificacao_risco_esperada
-    acertou = resposta["classificacao_risco"] == esperado
+```sh
+uv run --env-file .env python -m src.eval.benchmark --pausa 10
 ```
-
-Registrar no MLflow, junto das métricas, `versao_dataset`, `VERSAO_PROMPTS` e a versão do índice vetorial.
 
 ---
 
@@ -145,5 +139,6 @@ Registrar no MLflow, junto das métricas, `versao_dataset`, `VERSAO_PROMPTS` e a
 
 | Versão | Data | Mudança |
 | :-- | :-- | :-- |
+| `golden-v3.0.0` | 03/12/2026 | GD-02 e GD-04: a fonte esperada da contraindicação da febre amarela na gestação passou de `DOC-MS-CALENDARIO-2026` (seção `contraindicacoes`) para a NT Conjunta nº 27/2025 (`DOC-MS-NT-FEBRE-AMARELA`, seção `contraindicacoes`), que lista gestantes entre as contraindicações da vacina. No corpus-v1.0.0, a seção de contraindicações da febre amarela no Calendário 2026 não menciona gestantes; o Calendário traz só a exceção (vacinar quando não é possível adiar), na seção `advertencias_e_precaucoes`, que passou a ser a segunda fonte aceita no GD-02. A NT 27/2025 entrou em `documentos_referencia`. Divergência encontrada pelo benchmark da issue `#18`. |
 | `golden-v2.0.0` | 25/11/2026 | GD-03: a fonte esperada `DOC-MS-NT-VACINA-DENGUE` foi trocada por `DOC-MS-CALENDARIO-2026` (seção `contraindicacoes`), porque a NT Conjunta nº 11/2024 trata só de lactantes e não menciona gestantes. GD-09: a afirmação-chave da bula do paracetamol (agora a bula do Tylenol) passou a ser a advertência de não exceder a dose recomendada, porque a posologia com o limite de 4.000 mg não é indexada; o limite continua na fonte do protocolo de dengue. Títulos e URLs do catálogo sincronizados com `data/catalogo_fontes.toml` (issue `#11`). |
 | `golden-v1.0.0` | 22/11/2026 | Versão inicial (issue `#24`). |

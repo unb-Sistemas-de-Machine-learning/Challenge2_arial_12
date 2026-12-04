@@ -3,10 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from src.agents import orquestrador as orquestrador_agentes
 from src.agents.llm import ErroLLM
 from src.api import orquestrador
-from src.api.orquestrador import RecuperadorQueGuarda, consultar
-from src.rag.recuperacao import FiltrosBusca, ResultadoBusca
+from src.api.orquestrador import consultar
+from src.rag.recuperacao import ResultadoBusca
 from tests.test_agents_estruturador_roteador import LLMFalso, LLMQueFalha, saida_llm
 
 _GOLDEN = json.loads(
@@ -105,10 +106,8 @@ def test_guardrails_recebem_as_buscas_feitas(recuperador_oficial, monkeypatch) -
         recebidas.extend(buscas)
         return guardrails_real(contrato, buscas, saidas, **kwargs)
 
-    guardrails_real = orquestrador.aplicar_guardrails
-    monkeypatch.setattr(orquestrador, "aplicar_guardrails", guardrails_espiao)
-    guarda = RecuperadorQueGuarda(recuperador_oficial)
-    monkeypatch.setattr(orquestrador, "RecuperadorQueGuarda", lambda _: guarda)
+    guardrails_real = orquestrador_agentes.aplicar_guardrails
+    monkeypatch.setattr(orquestrador_agentes, "aplicar_guardrails", guardrails_espiao)
 
     consultar(
         _ENTRADAS["GD-06"],
@@ -117,29 +116,25 @@ def test_guardrails_recebem_as_buscas_feitas(recuperador_oficial, monkeypatch) -
     )
 
     assert recebidas
-    assert recebidas == guarda.buscas
+    assert len(recebidas) == recuperador_oficial.chamadas
     assert all(isinstance(b, ResultadoBusca) for b in recebidas)
 
 
-def test_recuperador_que_guarda_repassa_o_k() -> None:
-    class RecuperadorEco:
-        def __init__(self):
-            self.chamadas = []
+def test_api_usa_o_orquestrador_comum_do_benchmark(monkeypatch) -> None:
+    from types import SimpleNamespace
 
-        def buscar(self, query, *, filtros, k=None):
-            self.chamadas.append(k)
-            return ResultadoBusca(
-                query=query,
-                resultados=[],
-                evidencia_insuficiente=True,
-                threshold=0.85,
-                k=k or 5,
-            )
+    chamadas = []
+    resposta_final = object()
+    recuperador = object()
+    llm = object()
 
-    eco = RecuperadorEco()
-    guarda = RecuperadorQueGuarda(eco)
-    guarda.buscar("a", filtros=FiltrosBusca())
-    guarda.buscar("b", filtros=FiltrosBusca(), k=3)
+    def executar(entrada, **kwargs):
+        chamadas.append((entrada, kwargs))
+        return SimpleNamespace(resposta=resposta_final)
 
-    assert eco.chamadas == [None, 3]
-    assert [b.query for b in guarda.buscas] == ["a", "b"]
+    monkeypatch.setattr(orquestrador, "executar_consulta", executar)
+    entrada = _ENTRADAS["GD-06"]
+    assert (
+        consultar(entrada, recuperador=recuperador, cliente_llm=llm) is resposta_final
+    )
+    assert chamadas == [(entrada, {"cliente": llm, "recuperador": recuperador})]

@@ -9,6 +9,7 @@
   * [Papéis e Responsabilidades (R1 a R7)](/arquitetura/papeis-e-responsabilidades.md)
   * [ADR-001: Arquitetura MLOps sob Custo Zero](/arquitetura/adr-001-arquitetura-mlops-mvp.md)
   * [Contrato JSON e Metadados do RAG](/arquitetura/contrato-json-e-metadados-rag.md)
+  * [MLflow: Registro Local e Passagem para a Nuvem](/arquitetura/mlflow-local-e-nuvem.md)
 
 * **Dados**
   * [Data Card do Corpus Oficial](/data_card.md)
@@ -18,6 +19,7 @@
 
 * **Avaliação**
   * [Golden Dataset de Casos Críticos](/avaliacao/golden-dataset.md)
+  * [Benchmark LLM Puro × Multiagentes + RAG](/avaliacao/benchmark-llm-puro-vs-rag.md)
 
 * **Governança e Ética**
   * [Riscos Clínicos, Viés, Ética e LGPD](/governanca/riscos-vies-etica-lgpd.md)

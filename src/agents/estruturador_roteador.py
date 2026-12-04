@@ -14,10 +14,12 @@ define a rota de execução. O fluxo é:
    agentes acionados, pelo perfil e pela suspeita (a sugestão do LLM é
    descartada, porque já trouxe ``gestante`` para quem não está grávida);
 5. se o LLM não devolver JSON válido, responde com o roteamento *fail-safe*
-   (``fora_de_escopo`` + ``motivo_insuficiencia``);
+   (``fora_de_escopo`` + ``motivo_insuficiencia``). A geração que o provedor
+   recusa por não seguir o schema (``ErroSaidaForaDoSchema``) conta como
+   saída inválida;
 6. registra uma linha de log por execução, sem o relato nem dados pessoais.
 
-Falhas do provedor de LLM sobem como ``ErroLLM`` (a API devolve 503).
+As demais falhas do provedor de LLM sobem como ``ErroLLM`` (a API devolve 503).
 """
 
 from __future__ import annotations
@@ -31,7 +33,13 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from src.agents.llm import ClienteLLM, ClienteOpenAICompativel, ErroLLM, Mensagem
+from src.agents.llm import (
+    ClienteLLM,
+    ClienteOpenAICompativel,
+    ErroLLM,
+    ErroSaidaForaDoSchema,
+    Mensagem,
+)
 from src.agents.normalizacao import (
     PUBLICO_POR_COMORBIDADE,
     PUBLICO_POR_DOENCA,
@@ -179,30 +187,51 @@ def _chamar_llm(
     schema = SaidaEstruturadorRoteador.model_json_schema()
 
     for tentativa in range(1, MAX_TENTATIVAS_LLM + 1):
-        texto = cliente.gerar_json(mensagens, schema, "saida_estruturador_roteador")
         try:
-            return _validar_saida(texto), tentativa
-        except SaidaInvalidaLLM as erro:
-            _registrar(
-                "roteamento_saida_invalida",
-                request_id=str(entrada.request_id),
-                modelo_llm=cliente.modelo,
-                tentativa=tentativa,
-                erro=str(erro),
-                nivel=logging.WARNING,
+            texto: str | None = cliente.gerar_json(
+                mensagens, schema, "saida_estruturador_roteador"
             )
-            mensagens = [
-                *mensagens,
-                {"role": "assistant", "content": texto},
-                {
-                    "role": "user",
-                    "content": (
-                        "A resposta anterior não segue o JSON Schema. Corrija estes "
-                        f"problemas e responda só com o JSON corrigido:\n{erro}"
-                    ),
-                },
-            ]
+            return _validar_saida(texto), tentativa
+        except ErroSaidaForaDoSchema as erro:
+            # O provedor recusou a geração por não seguir o schema: é uma
+            # saída inválida do modelo, não uma falha do provedor.
+            texto, problema = erro.geracao, str(erro)
+        except SaidaInvalidaLLM as erro:
+            problema = str(erro)
+        _registrar(
+            "roteamento_saida_invalida",
+            request_id=str(entrada.request_id),
+            modelo_llm=cliente.modelo,
+            tentativa=tentativa,
+            erro=problema,
+            nivel=logging.WARNING,
+        )
+        mensagens = mensagens_de_correcao(mensagens, texto, problema)
     raise SaidaInvalidaLLM("O LLM não devolveu um JSON válido.")
+
+
+def mensagens_de_correcao(
+    mensagens: list[Mensagem], texto: str | None, problema: str
+) -> list[Mensagem]:
+    """Conversa da nova tentativa: a saída recusada e o pedido de correção.
+
+    A saída só entra se houver texto (o provedor nem sempre devolve a geração
+    que recusou).
+    """
+    anterior: list[Mensagem] = (
+        [{"role": "assistant", "content": texto}] if texto and texto.strip() else []
+    )
+    return [
+        *mensagens,
+        *anterior,
+        {
+            "role": "user",
+            "content": (
+                "A resposta anterior não segue o JSON Schema. Corrija estes "
+                f"problemas e responda só com o JSON corrigido:\n{problema}"
+            ),
+        },
+    ]
 
 
 def _validar_saida(texto: str) -> SaidaEstruturadorRoteador:
