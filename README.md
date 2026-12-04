@@ -89,7 +89,8 @@ só no `.env`, que não entra na imagem.
 
 O roteiro e os resultados do teste com Groq real estão em
 [Validação da API e do Docker](docs/operacao/validacao-api-docker.md),
-incluindo a dependência do painel completo do PR #36.
+incluindo a dependência do painel completo do PR #36. A instalação na VM
+está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
 
 ## Base vetorial e recuperação semântica (RAG)
 
