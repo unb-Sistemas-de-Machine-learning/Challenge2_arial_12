@@ -51,6 +51,26 @@ $env:EVIDENCIA_API_URL = "http://localhost:8000"   # PowerShell
 export EVIDENCIA_API_URL=http://localhost:8000     # Linux/macOS
 ```
 
+## API REST
+
+A API (`src/api/app.py`) recebe a consulta da interface e passa pelo
+estruturador, pelos agentes e pelos guardrails. Ela precisa da base vetorial
+(seção abaixo) e da chave do LLM no `.env`. Para subi-la:
+
+```sh
+uv run --env-file .env uvicorn src.api.app:app --port 8000
+```
+
+| Método | Rota | Para quê |
+| --- | --- | --- |
+| `POST` | `/api/v1/consultar` | Responde a consulta (Seção 5 do contrato) |
+| `POST` | `/api/v1/feedback` | Registra a avaliação Útil/Inútil (Seção 6) |
+| `GET` | `/health` | `ok`, ou `degraded` (503) sem a base vetorial |
+
+Os erros seguem o envelope da Seção 7.2 do contrato. A documentação interativa
+fica em `http://localhost:8000/docs`. Com a API no ar, aponte a interface para
+ela com `EVIDENCIA_API_URL=http://localhost:8000`.
+
 ## Base vetorial e recuperação semântica (RAG)
 
 O pipeline em lote (`src/rag/ingestao.py`) lê os 11 PDFs oficiais de `data/raw/`,

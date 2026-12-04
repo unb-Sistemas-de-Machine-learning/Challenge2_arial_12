@@ -7,9 +7,7 @@ from src.agents.llm import ErroLLM
 from src.api import orquestrador
 from src.api.orquestrador import RecuperadorQueGuarda, consultar
 from src.rag.recuperacao import FiltrosBusca, ResultadoBusca
-from tests import test_agents_imunizacao, test_agents_medicamentos_condutas
 from tests.test_agents_estruturador_roteador import LLMFalso, LLMQueFalha, saida_llm
-from tests.test_agents_medicamentos_condutas import RecuperadorTeste
 
 _GOLDEN = json.loads(
     (Path(__file__).parent / "eval" / "golden_dataset.json").read_text("utf-8")
@@ -41,27 +39,10 @@ FORA_DE_ESCOPO = saida_llm(
 )
 
 
-def _trechos(modulo) -> list:
-    """Os trechos reais dos PDFs, conferidos pelo teste de cada agente."""
-    fixture = modulo.trechos_oficiais
-    funcao = getattr(fixture, "__wrapped__", None) or fixture.__pytest_wrapped__.obj
-    return funcao()
-
-
-@pytest.fixture(scope="module")
-def recuperador() -> RecuperadorTeste:
-    trechos = [
-        *_trechos(test_agents_imunizacao),
-        *_trechos(test_agents_medicamentos_condutas),
-    ]
-    unicos = {t.chunk_id: t for t in trechos}
-    return RecuperadorTeste(list(unicos.values()))
-
-
-def test_rota_de_medicamentos_chega_ao_alerta_grave(recuperador) -> None:
+def test_rota_de_medicamentos_chega_ao_alerta_grave(recuperador_oficial) -> None:
     resposta = consultar(
         _ENTRADAS["GD-06"],
-        recuperador=recuperador,
+        recuperador=recuperador_oficial,
         cliente_llm=LLMFalso(ROTA_MEDICAMENTOS),
     )
 
@@ -75,9 +56,11 @@ def test_rota_de_medicamentos_chega_ao_alerta_grave(recuperador) -> None:
     assert resposta.evidencias_oficiais
 
 
-def test_rota_vacinal_responde_pelo_agente_vacinal(recuperador) -> None:
+def test_rota_vacinal_responde_pelo_agente_vacinal(recuperador_oficial) -> None:
     resposta = consultar(
-        _ENTRADAS["GD-01"], recuperador=recuperador, cliente_llm=LLMFalso(ROTA_VACINAL)
+        _ENTRADAS["GD-01"],
+        recuperador=recuperador_oficial,
+        cliente_llm=LLMFalso(ROTA_VACINAL),
     )
 
     assert resposta.classificacao_risco == "INDICADA"
@@ -105,15 +88,17 @@ def test_fora_de_escopo_nao_chama_agente_nem_busca() -> None:
     assert resposta.evidencias_oficiais == []
 
 
-def test_llm_fora_do_ar_sobe_o_erro(recuperador) -> None:
+def test_llm_fora_do_ar_sobe_o_erro(recuperador_oficial) -> None:
     # A API transforma em 503; nunca vira uma resposta inventada.
     with pytest.raises(ErroLLM):
         consultar(
-            _ENTRADAS["GD-06"], recuperador=recuperador, cliente_llm=LLMQueFalha()
+            _ENTRADAS["GD-06"],
+            recuperador=recuperador_oficial,
+            cliente_llm=LLMQueFalha(),
         )
 
 
-def test_guardrails_recebem_as_buscas_feitas(recuperador, monkeypatch) -> None:
+def test_guardrails_recebem_as_buscas_feitas(recuperador_oficial, monkeypatch) -> None:
     recebidas = []
 
     def guardrails_espiao(contrato, buscas, saidas, **kwargs):
@@ -122,12 +107,12 @@ def test_guardrails_recebem_as_buscas_feitas(recuperador, monkeypatch) -> None:
 
     guardrails_real = orquestrador.aplicar_guardrails
     monkeypatch.setattr(orquestrador, "aplicar_guardrails", guardrails_espiao)
-    guarda = RecuperadorQueGuarda(recuperador)
+    guarda = RecuperadorQueGuarda(recuperador_oficial)
     monkeypatch.setattr(orquestrador, "RecuperadorQueGuarda", lambda _: guarda)
 
     consultar(
         _ENTRADAS["GD-06"],
-        recuperador=recuperador,
+        recuperador=recuperador_oficial,
         cliente_llm=LLMFalso(ROTA_MEDICAMENTOS),
     )
 
