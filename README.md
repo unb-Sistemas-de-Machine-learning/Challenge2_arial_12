@@ -51,6 +51,31 @@ $env:EVIDENCIA_API_URL = "http://localhost:8000"   # PowerShell
 export EVIDENCIA_API_URL=http://localhost:8000     # Linux/macOS
 ```
 
+O **painel de resposta** mostra, nesta ordem:
+
+1. o **selo de risco**, com cor e ícone próprios (Indicada, Contraindicada,
+   Alerta de risco grave, Orientação geral ou Evidência insuficiente), e o resumo;
+2. as **recomendações em tópicos**: vacinas em dia e pendentes, remédios
+   avaliados, condutas e sinais de alarme, cada item com o código da sua fonte
+   (EV-xx);
+3. a **evidência oficial**: um bloco expansível por fonte, com órgão emissor,
+   documento e o trecho literal recuperado;
+4. o **aviso médico** em destaque, em todos os selos.
+
+Com *Evidência insuficiente*, o painel não mostra recomendações nem evidências.
+
+Para ver o visual do painel de resposta sem a API, ligue a **pré-visualização**.
+Ela acrescenta, no fim da tela, um seletor com uma resposta de exemplo para cada
+selo de risco. Os textos são fictícios e não têm valor clínico.
+
+```powershell
+$env:EVIDENCIA_PREVISUALIZACAO = "1"   # PowerShell
+```
+
+```sh
+export EVIDENCIA_PREVISUALIZACAO=1     # Linux/macOS
+```
+
 ## API REST
 
 A API (`src/api/app.py`) recebe a consulta da interface e passa pelo
@@ -89,8 +114,9 @@ só no `.env`, que não entra na imagem.
 
 O roteiro e os resultados do teste com Groq real estão em
 [Validação da API e do Docker](docs/operacao/validacao-api-docker.md),
-incluindo a dependência do painel completo do PR #36. A instalação na VM
-está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
+com o histórico da validação anterior à integração do painel. O painel do
+PR #36 já está integrado nesta branch; a VM precisa de um novo deploy para
+recebê-lo. A instalação na VM está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
 
 ## Base vetorial e recuperação semântica (RAG)
 
