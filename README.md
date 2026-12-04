@@ -76,6 +76,48 @@ $env:EVIDENCIA_PREVISUALIZACAO = "1"   # PowerShell
 export EVIDENCIA_PREVISUALIZACAO=1     # Linux/macOS
 ```
 
+## API REST
+
+A API (`src/api/app.py`) recebe a consulta da interface e passa pelo
+estruturador, pelos agentes e pelos guardrails. Ela precisa da base vetorial
+(seção abaixo) e da chave do LLM no `.env`. Para subi-la:
+
+```sh
+uv run --env-file .env uvicorn src.api.app:app --port 8000
+```
+
+| Método | Rota | Para quê |
+| --- | --- | --- |
+| `POST` | `/api/v1/consultar` | Responde a consulta (Seção 5 do contrato) |
+| `POST` | `/api/v1/feedback` | Registra a avaliação Útil/Inútil (Seção 6) |
+| `GET` | `/health` | `ok`, ou `degraded` (503) sem a base vetorial |
+
+Os erros seguem o envelope da Seção 7.2 do contrato. A documentação interativa
+fica em `http://localhost:8000/docs`. Com a API no ar, aponte a interface para
+ela com `EVIDENCIA_API_URL=http://localhost:8000`.
+
+## Docker
+
+Com o Docker instalado, um comando sobe a API e a interface já ligadas. A
+imagem gera a base vetorial e baixa o modelo de embeddings durante o build, a
+partir dos PDFs de `data/raw/`; o primeiro build demora alguns minutos.
+
+```sh
+cp .env.example .env   # e coloque a chave em GROQ_API_KEY
+docker compose up --build
+```
+
+A interface abre em `http://localhost` e a API em `http://localhost:8000`
+(`/docs` e `/health`). Se alguma dessas portas já estiver em uso, escolha
+outras: `UI_PORT=8080 API_PORT=8001 docker compose up --build`. A chave fica
+só no `.env`, que não entra na imagem.
+
+O roteiro e os resultados do teste com Groq real estão em
+[Validação da API e do Docker](docs/operacao/validacao-api-docker.md),
+com o histórico da validação anterior à integração do painel. O painel do
+PR #36 já está integrado nesta branch; a VM precisa de um novo deploy para
+recebê-lo. A instalação na VM está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
+
 ## Base vetorial e recuperação semântica (RAG)
 
 O pipeline em lote (`src/rag/ingestao.py`) lê os 11 PDFs oficiais de `data/raw/`,

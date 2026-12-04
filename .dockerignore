@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+# Gerados dentro da imagem (python -m src.rag.ingestao), nunca copiados do notebook.
+data/vectorstore/
+data/modelos/
+data/processed/

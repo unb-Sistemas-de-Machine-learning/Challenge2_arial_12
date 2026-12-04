@@ -189,3 +189,9 @@ def llm_falso() -> Callable[[Mapping[str, Mapping[str, Any]]], LLMFalso]:
 def roteamento_do_gabarito() -> Callable[[CasoGolden], dict[str, Any]]:
     """Saída do roteador que um LLM correto daria para o caso."""
     return _roteamento_do_gabarito
+
+
+@pytest.fixture
+def recuperador_oficial(trechos_agentes: list[TrechoRecuperado]) -> RecuperadorOficial:
+    """Mesmo corpus oficial da avaliação, com estado novo por teste da API."""
+    return RecuperadorOficial(trechos_agentes)
