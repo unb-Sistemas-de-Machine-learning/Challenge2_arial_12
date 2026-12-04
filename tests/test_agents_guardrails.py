@@ -1,6 +1,8 @@
 import json
 import logging
+import re
 import uuid
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -596,3 +598,16 @@ def test_schema_recusa_detalhamento_incompativel_com_a_rota():
     dados["rota_acionada"] = "triagem_vacinal"
     with pytest.raises(ValidationError, match="não aceita"):
         SaidaConsulta.model_validate(dados)
+
+
+def test_aviso_padrao_e_o_texto_oficial_da_governanca() -> None:
+    governanca = (
+        Path(__file__).resolve().parents[1]
+        / "docs"
+        / "governanca"
+        / "riscos-vies-etica-lgpd.md"
+    ).read_text(encoding="utf-8")
+    secao = governanca.split("### 3.3.")[1].split("\n## ")[0]
+    (texto_oficial,) = re.findall(r'> \*"(.+?)"\*', secao)
+
+    assert DISCLAIMER_PADRAO == texto_oficial

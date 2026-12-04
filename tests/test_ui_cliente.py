@@ -1,6 +1,7 @@
 import pytest
 import requests
 
+from src.agents import guardrails
 from src.ui import cliente
 
 PAYLOAD = {"request_id": "abc"}
@@ -29,6 +30,14 @@ def test_sem_url_usa_modo_demonstracao(monkeypatch: pytest.MonkeyPatch) -> None:
     assert resposta["evidencias_oficiais"] == []
     assert resposta["classificacao_risco"] == "EVIDENCIA_INSUFICIENTE"
     assert resposta["disclaimer_medico"]
+
+
+def test_demonstracao_usa_o_aviso_oficial(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(cliente.VARIAVEL_URL_API, raising=False)
+
+    resposta = cliente.consultar(PAYLOAD)
+
+    assert resposta["disclaimer_medico"] == guardrails.DISCLAIMER_PADRAO
 
 
 def test_url_vem_do_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -81,4 +90,17 @@ def test_api_fora_do_ar(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cliente.requests, "post", post_falso)
 
     with pytest.raises(cliente.ErroConsulta, match="Não foi possível conectar"):
+        cliente.consultar(PAYLOAD, base_url="http://api")
+
+
+@pytest.mark.parametrize("corpo", [ValueError(), [1, 2], None, "texto", 3])
+def test_resposta_que_nao_e_objeto_vira_formato_invalido(
+    monkeypatch: pytest.MonkeyPatch, corpo: object
+) -> None:
+    # A tela lê a resposta como objeto: o resto viraria traceback no painel.
+    monkeypatch.setattr(
+        cliente.requests, "post", lambda *a, **k: RespostaFalsa(200, corpo)
+    )
+
+    with pytest.raises(cliente.ErroConsulta, match="formato inválido"):
         cliente.consultar(PAYLOAD, base_url="http://api")
