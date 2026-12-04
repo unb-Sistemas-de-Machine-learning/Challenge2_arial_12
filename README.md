@@ -98,6 +98,9 @@ ela com `EVIDENCIA_API_URL=http://localhost:8000`.
 
 ## Docker
 
+O [guia de deploy automático](docs/operacao/deploy-automatico.md) explica como
+configurar GitHub Actions para testar e publicar mudanças da `main` na VM Azure.
+
 Com o Docker instalado, um comando sobe a API e a interface já ligadas. A
 imagem gera a base vetorial e baixa o modelo de embeddings durante o build, a
 partir dos PDFs de `data/raw/`; o primeiro build demora alguns minutos.

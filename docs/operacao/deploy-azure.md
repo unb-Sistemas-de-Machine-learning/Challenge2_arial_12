@@ -3,6 +3,10 @@
 VM `evidencia-saude-vm`, Ubuntu 24.04, 2 vCPU e 8 GB de RAM,
 região Chile Central. Interface em `http://68.211.148.20`.
 
+Para atualizar automaticamente após mudanças na `main`, configure os secrets
+e o workflow conforme [Deploy automático](deploy-automatico.md). As instruções
+abaixo continuam sendo a referência para instalação e recuperação manual.
+
 ## Instalação e configuração
 
 O projeto fica em `/home/azureuser/evidencia-saude`. Docker e Compose são
