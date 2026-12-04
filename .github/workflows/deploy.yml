@@ -1,0 +1,71 @@
+name: Deploy Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-azure-main
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DEPLOY_HOST: 68.211.148.20
+      DEPLOY_USER: azureuser
+    steps:
+      - name: Obter a revisão testada
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar acesso SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.AZURE_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.AZURE_SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_PRIVATE_KEY" || { echo 'Configure AZURE_SSH_PRIVATE_KEY.'; exit 1; }
+          test -n "$SSH_KNOWN_HOSTS" || { echo 'Configure AZURE_SSH_KNOWN_HOSTS.'; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" 'sudo -n docker compose version'
+
+      - name: Construir imagem pronta para execução
+        run: |
+          set -euo pipefail
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "evidencia-saude:$GITHUB_SHA" .
+          docker save "evidencia-saude:$GITHUB_SHA" | gzip -1 > image.tar.gz
+          git archive --format=tar HEAD | gzip -1 > source.tar.gz
+
+      - name: Enviar e instalar na VM
+        run: |
+          set -euo pipefail
+          release="/home/azureuser/evidencia-saude/releases/$GITHUB_SHA"
+          ssh_opts=(-i ~/.ssh/id_deploy -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh "${ssh_opts[@]}" "$target" "mkdir -p '$release'"
+          scp "${ssh_opts[@]}" image.tar.gz source.tar.gz scripts/deploy-vm.sh "$target:$release/"
+          ssh "${ssh_opts[@]}" "$target" "bash '$release/deploy-vm.sh' '$GITHUB_SHA' '$release'"
+
+      - name: Verificar a interface pública
+        run: curl --fail --retry 5 --retry-delay 5 "http://$DEPLOY_HOST/_stcore/health"
+
+      - name: Remover chave temporária
+        if: always()
+        run: rm -f ~/.ssh/id_deploy
