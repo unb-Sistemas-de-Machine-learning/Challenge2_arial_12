@@ -8,3 +8,9 @@ __pycache__/
 /data/processed/
 /data/vectorstore/
 /data/modelos/
+
+# MLflow local e saídas do benchmark (issue #18)
+/mlruns/
+/mlartifacts/
+mlflow.db
+/resultados/
