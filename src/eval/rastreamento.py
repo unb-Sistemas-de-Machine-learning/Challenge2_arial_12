@@ -42,6 +42,7 @@ class RunSistema:
     metricas: Mapping[str, float | int | None]
     artefatos_json: Mapping[str, Any] = field(default_factory=dict)
     artefatos_texto: Mapping[str, str] = field(default_factory=dict)
+    tags: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,13 @@ def registrar_benchmark(
         Path(uri.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
     mlflow.set_tracking_uri(uri)
     experimento_id = _experimento(mlflow, experimento, uri)
-    todas_tags = {"issue": "#18", "git_commit": _commit_git(), **(tags or {})}
+    commit_registro = revisao_codigo()
+    todas_tags = {
+        "issue": "#18",
+        "git_commit": commit_registro,
+        **(tags or {}),
+        "git_commit_registro": commit_registro,
+    }
 
     filhos: dict[str, str] = {}
     with mlflow.start_run(
@@ -88,7 +95,7 @@ def registrar_benchmark(
                 experiment_id=experimento_id,
                 run_name=nome,
                 nested=True,
-                tags={**todas_tags, "sistema": nome},
+                tags={**todas_tags, **run.tags, "sistema": nome},
             ) as filho:
                 mlflow.log_params(
                     _parametros(
@@ -118,7 +125,7 @@ def _experimento(mlflow: Any, nome: str, uri: str) -> str:
     # No SQLite local, os artefatos ficam ao lado do banco, em mlruns/artifacts.
     local = uri.startswith("sqlite:///")
     artefatos = (
-        (Path(uri.removeprefix("sqlite:///")).parent / "artifacts").as_uri()
+        (Path(uri.removeprefix("sqlite:///")).parent / "artifacts").resolve().as_uri()
         if local
         else None
     )
@@ -130,7 +137,8 @@ def _parametros(parametros: Mapping[str, Any]) -> dict[str, str]:
     return {k: str(v)[:6000] for k, v in parametros.items() if v is not None}
 
 
-def _commit_git() -> str:
+def revisao_codigo() -> str:
+    """Revisão do checkout atual; não identifica uma rodada importada."""
     try:
         commit = subprocess.run(
             ["git", "rev-parse", "HEAD"],

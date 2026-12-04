@@ -102,6 +102,14 @@ O caminho certo é registrar de novo a rodada a partir do `resultados.json` vers
 
 Não precisa de chave do LLM, de base vetorial nem da ingestão.
 
+### Identificação do código de origem
+
+Novas execuções guardam `git_commit_execucao` em cada caso do JSON. A importação preserva esse campo e as *tags* de origem no MLflow. A revisão da máquina que importa fica separada, em `git_commit_registro`. Se a retomada reunir casos de revisões diferentes, o *run* informa `multiplas_revisoes` e lista as revisões em `git_commits_execucao`; cada filho identifica apenas as origens do seu sistema.
+
+O JSON oficial publicado originalmente não contém essa informação. Sua origem fica `desconhecido` na importação, sem alterar respostas, parâmetros ou métricas. Esse registro não permite descobrir retroativamente o commit original.
+
+Para usar SQLite em outra máquina, um endereço relativo como `sqlite:///mlruns/mlflow.db` é aceito. O programa resolve a pasta de artefatos a partir do diretório onde o comando foi executado; não é necessário colocar no código o caminho pessoal de nenhum integrante.
+
 **Passo a passo:**
 
 1. Tenha um servidor MLflow acessível: o container da `#21`, um `mlflow server` local ou um MLflow hospedado (Seção 5.2).

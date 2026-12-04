@@ -86,6 +86,7 @@ from src.eval.metricas import (
     meta_atingida,
     resumir,
 )
+from src.eval.rastreamento import revisao_codigo
 from src.eval.relatorio import ROTULOS_SISTEMAS, exportar, markdown_comparativo
 from src.rag.catalogo import Catalogo, carregar_catalogo
 from src.rag.config import DIR_MANIFESTS, RAIZ
@@ -422,6 +423,64 @@ def parametros_divergentes(
     return sorted(k for k in chaves if anteriores.get(k) != atuais.get(k))
 
 
+def _revisao_do_registro(registro: Mapping[str, Any]) -> str:
+    revisao = registro.get("git_commit_execucao")
+    return (
+        revisao.strip()
+        if isinstance(revisao, str) and revisao.strip()
+        else "desconhecido"
+    )
+
+
+def serializar_execucoes(
+    execucoes: Mapping[str, Sequence[CasoExecutado]],
+    *,
+    anteriores: Mapping[str, Mapping[str, CasoExecutado]],
+    relatorio_anterior: Mapping[str, Any],
+    git_commit_atual: str,
+) -> dict[str, list[dict[str, Any]]]:
+    """Guarda a origem por caso, sem reatribuir resultados de uma retomada."""
+    origens_anteriores = {
+        sistema: {r["id"]: _revisao_do_registro(r) for r in registros}
+        for sistema, registros in relatorio_anterior.get("resultados", {}).items()
+    }
+    return {
+        sistema: [
+            {
+                **asdict(e.resultado),
+                "saida_original": e.saida_original,
+                "git_commit_execucao": (
+                    origens_anteriores.get(sistema, {}).get(
+                        e.resultado.id, "desconhecido"
+                    )
+                    if e.resultado.id in anteriores.get(sistema, {})
+                    else git_commit_atual
+                ),
+            }
+            for e in resultados
+        ]
+        for sistema, resultados in execucoes.items()
+    }
+
+
+def _tags_de_origem(
+    resultados: Mapping[str, Sequence[Mapping[str, Any]]],
+) -> dict[str, str]:
+    revisoes = sorted(
+        {
+            _revisao_do_registro(registro)
+            for registros in resultados.values()
+            for registro in registros
+        }
+    ) or ["desconhecido"]
+    origem = revisoes[0] if len(revisoes) == 1 else "multiplas_revisoes"
+    return {
+        "git_commit": origem,
+        "git_commit_execucao": origem,
+        "git_commits_execucao": json.dumps(revisoes),
+    }
+
+
 def registrar_relatorio(
     relatorio: Mapping[str, Any],
     dir_artefatos: Path,
@@ -461,14 +520,16 @@ def registrar_relatorio(
                 artefatos_texto=_prompts_da_rodada(
                     s, relatorio["parametros_sistemas"].get(s, {})
                 ),
+                tags=_tags_de_origem({s: relatorio["resultados"][s]}),
             )
             for s in resumos
         },
         dir_artefatos=dir_artefatos,
         tags={
+            **(tags or {}),
             "descricao": ", ".join(ROTULOS_SISTEMAS[s] for s in resumos),
             "gerado_em": relatorio["gerado_em"],
-            **(tags or {}),
+            **_tags_de_origem(relatorio["resultados"]),
         },
         experimento=experimento or EXPERIMENTO_PADRAO,
         tracking_uri=tracking_uri,
@@ -583,6 +644,9 @@ def main(argv: list[str] | None = None) -> int:
         esperado = {
             "versao_dataset": dataset.versao_dataset,
             "modelo_llm": config.modelo,
+            "provedor_llm": config.base_url,
+            "modo_json": config.modo_json,
+            "temperatura": TEMPERATURA,
         }
         if args.data_referencia:
             esperado["data_referencia"] = args.data_referencia.isoformat()
@@ -635,6 +699,7 @@ def main(argv: list[str] | None = None) -> int:
         + "\n",
         flush=True,
     )
+    commit_execucao = revisao_codigo()
     inicio = time.perf_counter()
     execucoes = executar_benchmark(
         casos,
@@ -689,13 +754,12 @@ def main(argv: list[str] | None = None) -> int:
         "parametros_comuns": parametros_comuns,
         "parametros_sistemas": {s: parametros_sistema[s] for s in sistemas},
         "resumos": resumos,
-        "resultados": {
-            s: [
-                {**asdict(e.resultado), "saida_original": e.saida_original}
-                for e in execucoes[s]
-            ]
-            for s in sistemas
-        },
+        "resultados": serializar_execucoes(
+            execucoes,
+            anteriores=anteriores,
+            relatorio_anterior=anterior,
+            git_commit_atual=commit_execucao,
+        ),
     }
     (args.saida / "resultados.json").write_text(
         json.dumps(relatorio, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"

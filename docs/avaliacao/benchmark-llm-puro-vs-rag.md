@@ -70,7 +70,7 @@ uv run --env-file .env python -m src.eval.benchmark --sistemas multiagentes_rag
 | `--casos`, `--sistemas` | Rodam só parte do golden dataset ou um dos sistemas. |
 | `--data-referencia` | Data usada pela triagem vacinal (padrão: hoje). |
 | `--experimento`, `--sem-mlflow` | Nome do experimento no MLflow ou execução sem registro. |
-| `--retomar <resultados.json>` | Reaproveita os casos sem erro de uma rodada anterior (mesma versão do golden, mesmo modelo e mesma data de referência) e executa só os que faltam. As respostas guardadas são avaliadas de novo pelas regras atuais. |
+| `--retomar <resultados.json>` | Reaproveita os casos sem erro de uma rodada anterior e executa só os que faltam. Confere versão do golden, modelo, endereço do provedor, modo JSON, temperatura e parâmetros de cada sistema (prompt, índice etc.). Mantém a data anterior, ou recusa uma data explícita diferente. As respostas guardadas são avaliadas de novo pelas regras atuais. |
 | `--aguardar-cota <horas>` | Quando a cota diária do LLM acaba, espera a liberação (até o total de horas indicado) e repete o caso, em vez de desistir. |
 | `--registrar-resultados <resultados.json>` | Só registra no MLflow de `MLFLOW_TRACKING_URI` uma rodada já feita, com os parâmetros e as métricas guardados no arquivo. Não chama o LLM nem abre a base vetorial. |
 
@@ -95,7 +95,13 @@ Cada execução cria, no experimento `evidencia-saude-benchmark`, um *run* pai e
 | `llm_puro` | Os comuns + `versao_prompt` (`llm-puro-v1.0.0`), `usa_rag=False`, `max_tentativas_llm`, `catalogo_no_prompt` | As da Seção 2, `meta_atingida`, `duracao_benchmark_s` | `resultados_por_caso.json`, `prompts/sistema.md` |
 | `multiagentes_rag` | Os comuns + `versao_prompt` (`prompts-v1.0.0`), `versao_pipeline`, `usa_rag=True`, `top_k`, `limiar_similaridade`, `modelo_embedding`, `versao_indice_rag`, `hash_indice`, `total_chunks` e os parâmetros de *chunking* do manifesto | As mesmas | `resultados_por_caso.json`, prompt de sistema do roteador |
 
-Todos os *runs* recebem as *tags* `issue=#18` e `git_commit` (com o sufixo `-alterado` se havia mudanças não commitadas).
+Todos os *runs* recebem a *tag* `issue=#18`. A origem do código fica separada do registro no MLflow:
+
+- `git_commit_execucao` em cada caso do `resultados.json`: revisão capturada antes de executar o benchmark. Ao retomar, os casos reaproveitados mantêm a origem anterior.
+- *Tags* `git_commit` e `git_commit_execucao`: origem dos resultados daquele *run*. Quando há mais de uma origem, recebem `multiplas_revisoes`; `git_commits_execucao` lista as origens.
+- *Tag* `git_commit_registro`: revisão do checkout que registrou os resultados no MLflow. Importar o JSON em outra máquina não troca a origem da execução.
+
+A rodada oficial anterior a essa identificação não contém a revisão por caso; ao importá-la, a origem fica `desconhecido`. Não se deve atribuir a ela o commit de quem importa. O sufixo `-alterado` indica mudanças não commitadas, mas não guarda uma cópia dessas mudanças. Para novas medições reproduzíveis, use um checkout limpo após o commit.
 
 Sem `MLFLOW_TRACKING_URI`, o registro vai para o SQLite local `mlruns/mlflow.db`, com os artefatos em `mlruns/artifacts/` (pasta fora do Git). Para abrir a interface em `http://localhost:5000`:
 
