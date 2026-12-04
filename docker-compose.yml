@@ -1,0 +1,44 @@
+# Sobe a API e a interface com um comando: docker compose up --build
+# A chave do LLM vem do .env (copie de .env.example); ela nunca entra na imagem.
+services:
+  api:
+    build: .
+    image: evidencia-saude
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "${API_PORT:-8000}:8000"
+    healthcheck:
+      # A imagem slim não tem curl; o urlopen falha com 503 (base indisponível).
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  ui:
+    image: evidencia-saude
+    command:
+      - streamlit
+      - run
+      - src/ui/app.py
+      - --server.port=8501
+      - --server.address=0.0.0.0
+      - --server.headless=true
+      - --browser.gatherUsageStats=false
+    environment:
+      EVIDENCIA_API_URL: http://api:8000
+    ports:
+      # Porta 80 na VM: os professores abrem http://IP sem digitar porta.
+      - "${UI_PORT:-80}:8501"
+    # Condição, e não só a ordem: a tela espera a API responder ok no /health.
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
