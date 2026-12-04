@@ -13,7 +13,7 @@ APP = str(RAIZ / "src" / "ui" / "app.py")
 # Nome e cor esperados da etiqueta de cada selo (issue #17).
 SELOS_DOS_EXEMPLOS = {
     "INDICADA": ("Indicada", "green"),
-    "CONTRAINDICADA": ("Contraindicada", "orange"),
+    "CONTRAINDICADA": ("Contraindicada", "red"),
     "ALERTA_RISCO_GRAVE": ("Alerta de risco grave", "red"),
     "ORIENTACAO_GERAL": ("Orientação geral", "blue"),
     "EVIDENCIA_INSUFICIENTE": ("Evidência insuficiente", "gray"),
@@ -176,30 +176,32 @@ def test_cor_principal_do_tema_nao_repete_cor_de_selo() -> None:
 # --- Recomendações em tópicos (subtask 4) ---
 
 ICONES = {
-    "green": ":material/check_circle:",
-    "orange": ":material/block:",
-    "red": ":material/emergency:",
-    "blue": ":material/info:",
-    "gray": ":material/help:",
+    "Indicada": ":material/check_circle:",
+    "Indicado": ":material/check_circle:",
+    "Contraindicada": ":material/block:",
+    "Contraindicado": ":material/block:",
+    "Avaliar com médico": ":material/warning:",
+    "Alerta de risco grave": ":material/emergency:",
+    "Orientação geral": ":material/info:",
 }
 
 
 def _etiqueta(nome: str, cor: str) -> str:
-    return f":{cor}-badge[{ICONES[cor]} {nome}]"
+    return f":{cor}-badge[{ICONES.get(nome, ':material/help:')} {nome}]"
 
 
 # Etiquetas de cada exemplo, em ordem: o selo e depois o status de cada item.
 ETIQUETAS_DOS_EXEMPLOS = {
     "INDICADA": [_etiqueta("Indicada", "green"), _etiqueta("Indicada", "green")],
     "CONTRAINDICADA": [
-        _etiqueta("Contraindicada", "orange"),
+        _etiqueta("Contraindicada", "red"),
         _etiqueta("Indicada", "green"),
-        _etiqueta("Contraindicada", "orange"),
+        _etiqueta("Contraindicada", "red"),
     ],
     "ALERTA_RISCO_GRAVE": [
         _etiqueta("Alerta de risco grave", "red"),
-        _etiqueta("Avaliar com médico", "blue"),
-        _etiqueta("Contraindicado", "orange"),
+        _etiqueta("Avaliar com médico", "orange"),
+        _etiqueta("Contraindicado", "red"),
         _etiqueta("Indicado", "green"),
     ],
     "ORIENTACAO_GERAL": [_etiqueta("Orientação geral", "blue")],
@@ -301,8 +303,22 @@ def test_orientacao_geral_mostra_condutas_sem_sinais_de_alarme(
     assert "**Sinais de alarme**" not in textos
 
 
+# Cor de cada status de item: alerta em vermelho, atenção em laranja.
+COR_DO_STATUS = {
+    "INDICADA": "green",
+    "INDICADO": "green",
+    "AVALIAR_COM_MEDICO": "orange",
+    "CONTRAINDICADA": "red",
+    "CONTRAINDICADO": "red",
+}
+
+
+def test_todo_status_do_contrato_tem_cor() -> None:
+    assert set(COR_DO_STATUS) == set(_CLASSIFICACAO_DO_STATUS)
+
+
 @pytest.mark.parametrize("status", list(_CLASSIFICACAO_DO_STATUS))
-def test_cor_do_status_segue_a_regra_do_contrato(
+def test_cor_do_status_de_cada_item(
     monkeypatch: pytest.MonkeyPatch, status: str
 ) -> None:
     app = _consultar_com(
@@ -322,9 +338,8 @@ def test_cor_do_status_segue_a_regra_do_contrato(
         },
     )
 
-    _, cor_esperada = SELOS_DOS_EXEMPLOS[_CLASSIFICACAO_DO_STATUS[status]]
     item = _etiquetas(app)[1]
-    assert item.startswith(f":{cor_esperada}-badge[")
+    assert item.startswith(f":{COR_DO_STATUS[status]}-badge[")
 
 
 def test_status_fora_do_contrato_aparece_em_cinza(

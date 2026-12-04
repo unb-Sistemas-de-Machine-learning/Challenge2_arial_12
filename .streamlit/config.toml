@@ -1,8 +1,9 @@
 # Tema da interface (issue #17). Lido pelo `streamlit run` executado na raiz.
 #
 # A cor principal (botões, interruptores e caixas marcadas) não pode repetir
-# as cores dos selos de risco: verde, laranja, vermelho, azul e cinza. Em
-# especial, o vermelho fica reservado ao "Alerta de risco grave".
+# as cores dos selos e dos itens: verde, laranja, vermelho, azul e cinza. Em
+# especial, o vermelho fica reservado aos alertas (contraindicação e alerta
+# de risco grave).
 #
 # A cor é definida separadamente para o modo claro e para o escuro. Definir
 # só `[theme] primaryColor` cria um tema personalizado apenas claro e some com

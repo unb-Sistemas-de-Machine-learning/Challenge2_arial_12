@@ -48,12 +48,13 @@ from src.ui.contrato import (
 from src.ui.exemplos import EXEMPLOS, exemplo, previsualizacao_ativa
 
 # Selo de cada classificação: (nome exibido, cor da etiqueta, ícone).
-# Cada selo tem cor, ícone e nome, para não depender só da cor. O vermelho é
-# exclusivo do alerta grave, por isso a cor principal do tema é outra
+# Cada selo tem cor, ícone e nome, para não depender só da cor. Vermelho é
+# alerta: a contraindicação e o alerta grave, que se distinguem pelo ícone e
+# pelo nome. Por isso a cor principal do tema não é vermelha
 # (.streamlit/config.toml).
 SELOS = {
     "INDICADA": ("Indicada", "green", ":material/check_circle:"),
-    "CONTRAINDICADA": ("Contraindicada", "orange", ":material/block:"),
+    "CONTRAINDICADA": ("Contraindicada", "red", ":material/block:"),
     "ALERTA_RISCO_GRAVE": ("Alerta de risco grave", "red", ":material/emergency:"),
     "ORIENTACAO_GERAL": ("Orientação geral", "blue", ":material/info:"),
     "EVIDENCIA_INSUFICIENTE": ("Evidência insuficiente", "gray", ":material/help:"),
@@ -62,15 +63,16 @@ SELOS = {
 COR_SELO_DESCONHECIDO = "gray"
 ICONE_SELO_DESCONHECIDO = ":material/help:"
 
-# Status de cada item (vacina ou remédio): (nome exibido, selo equivalente).
-# O item usa a cor e o ícone do selo equivalente, a mesma regra da Seção 5.2
-# do contrato (`_CLASSIFICACAO_DO_STATUS` em src/agents/schemas.py).
+# Status de cada item (vacina ou remédio): (nome exibido, cor, ícone).
+# Tudo o que pede atenção tem cor de alerta, e o tom diz o tamanho: vermelho
+# para o contraindicado e laranja para o "avaliar com médico".
+_ICONE_ATENCAO = ":material/warning:"
 STATUS_DOS_ITENS = {
-    "INDICADA": ("Indicada", "INDICADA"),
-    "INDICADO": ("Indicado", "INDICADA"),
-    "CONTRAINDICADA": ("Contraindicada", "CONTRAINDICADA"),
-    "CONTRAINDICADO": ("Contraindicado", "CONTRAINDICADA"),
-    "AVALIAR_COM_MEDICO": ("Avaliar com médico", "ORIENTACAO_GERAL"),
+    "INDICADA": ("Indicada", "green", ":material/check_circle:"),
+    "INDICADO": ("Indicado", "green", ":material/check_circle:"),
+    "CONTRAINDICADA": ("Contraindicada", "red", ":material/block:"),
+    "CONTRAINDICADO": ("Contraindicado", "red", ":material/block:"),
+    "AVALIAR_COM_MEDICO": ("Avaliar com médico", "orange", _ICONE_ATENCAO),
 }
 
 # Nomes legíveis dos metadados da evidência (Seção 4 do contrato). Um valor
@@ -304,10 +306,9 @@ def _topicos_com_fonte(orientacoes: list[tuple[str, list[str]]]) -> str:
 
 
 def exibir_status(status: str) -> None:
-    """Etiqueta do status de um item, com a cor do selo equivalente."""
+    """Etiqueta do status de um item: verde, laranja (atenção) ou vermelho."""
     if status in STATUS_DOS_ITENS:
-        nome, selo = STATUS_DOS_ITENS[status]
-        _, cor, icone = SELOS[selo]
+        nome, cor, icone = STATUS_DOS_ITENS[status]
     else:
         nome, cor, icone = status, COR_SELO_DESCONHECIDO, ICONE_SELO_DESCONHECIDO
     st.badge(_escapar(nome), icon=icone, color=cor)
