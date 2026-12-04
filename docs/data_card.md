@@ -124,3 +124,5 @@ O corpus é formado apenas por documentos públicos e não contém dados de paci
 * Bula do paracetamol: a bula em pó de 2014 (EMS) foi trocada pela bula do Tylenol 500 mg e 750 mg em comprimidos (medicamento de referência). Uma bula de paracetamol + fosfato de codeína foi recusada, porque as contraindicações do opioide se misturariam às do paracetamol. No caso `GD-09`, a afirmação-chave atribuída à bula passou a ser a advertência sobre a dose recomendada; o limite de 4 g/dia continua exigido pela fonte do protocolo de dengue.
 
 * Caso `GD-03` do golden dataset (`golden-v2.0.0`): a fonte esperada NT 11/2024, que trata só de lactantes, foi trocada pela seção de contraindicações da vacina dengue no Calendário 2026, que lista mulheres grávidas e lactantes.
+
+* Casos `GD-02` e `GD-04` (`golden-v3.0.0`): a contraindicação da vacina febre amarela na gestação passou a ser exigida da NT Conjunta nº 27/2025, porque a seção de contraindicações da febre amarela no Calendário 2026 não menciona gestantes. O Calendário continua aceito no `GD-02` pela exceção para gestantes, na seção de precauções.

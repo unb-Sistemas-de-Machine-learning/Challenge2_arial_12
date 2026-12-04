@@ -10,7 +10,7 @@ from src.agents.estruturador_roteador import (
     MOTIVO_RELATO_ININTELIGIVEL,
     estruturar_e_rotear,
 )
-from src.agents.llm import ErroLLM
+from src.agents.llm import ErroLLM, ErroSaidaForaDoSchema
 from src.agents.schemas import ContratoRoteado
 
 ENTRADA_MARIANA = {
@@ -75,7 +75,7 @@ class LLMFalso:
 
     def __init__(self, *respostas):
         self.respostas = [
-            r if isinstance(r, str) else json.dumps(r, ensure_ascii=False)
+            r if isinstance(r, str | Exception) else json.dumps(r, ensure_ascii=False)
             for r in respostas
         ]
         self.chamadas = []
@@ -292,6 +292,32 @@ def test_duas_saidas_invalidas_geram_fail_safe() -> None:
     assert roteamento.motivo_insuficiencia == MOTIVO_FALHA_ESTRUTURACAO
     # Mesmo no fail-safe, as entidades do formulário são preservadas.
     assert roteamento.entidades_normalizadas.medicamentos_dcb == ["ibuprofeno"]
+    assert contrato.execucao.fallback_seguranca is True
+
+
+def test_geracao_recusada_pelo_provedor_ganha_segunda_chance() -> None:
+    recusada = ErroSaidaForaDoSchema("HTTP 400: Failed to validate JSON", '{"x": 1}')
+    llm = LLMFalso(recusada, saida_llm())
+    contrato = estruturar_e_rotear(ENTRADA_MARIANA, llm)
+    assert contrato.roteamento.rota_definida == "triagem_vacinal"
+    assert contrato.execucao.tentativas_llm == 2
+    assert contrato.execucao.fallback_seguranca is False
+    assert llm.chamadas[1][-2] == {"role": "assistant", "content": '{"x": 1}'}
+    assert "Failed to validate JSON" in llm.chamadas[1][-1]["content"]
+
+
+def test_recusa_sem_geracao_nao_manda_mensagem_vazia() -> None:
+    llm = LLMFalso(ErroSaidaForaDoSchema("HTTP 400"), saida_llm())
+    estruturar_e_rotear(ENTRADA_MARIANA, llm)
+    assert all(m["content"] for m in llm.chamadas[1])
+    assert llm.chamadas[1][-2]["role"] != "assistant"
+
+
+def test_duas_geracoes_recusadas_geram_fail_safe() -> None:
+    llm = LLMFalso(ErroSaidaForaDoSchema("HTTP 400"), ErroSaidaForaDoSchema("HTTP 400"))
+    contrato = estruturar_e_rotear(ENTRADA_PEDRO, llm)
+    assert contrato.roteamento.rota_definida == "fora_de_escopo"
+    assert contrato.roteamento.motivo_insuficiencia == MOTIVO_FALHA_ESTRUTURACAO
     assert contrato.execucao.fallback_seguranca is True
 
 

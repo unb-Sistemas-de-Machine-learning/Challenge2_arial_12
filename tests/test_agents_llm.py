@@ -7,7 +7,9 @@ from src.agents.llm import (
     MODELO_PADRAO,
     ClienteOpenAICompativel,
     ConfigLLM,
+    ErroCotaEsgotada,
     ErroLLM,
+    ErroSaidaForaDoSchema,
 )
 
 MENSAGENS = [{"role": "user", "content": "oi"}]
@@ -72,14 +74,40 @@ def test_espera_e_repete_quando_ha_limite_de_taxa(monkeypatch) -> None:
     esperas = []
     monkeypatch.setattr(modulo_llm.time, "sleep", esperas.append)
     sessao = SessaoFalsa(RespostaFalsa(429, {}, {"retry-after": "1.5"}), ok())
-    assert cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida") == '{"a": 1}'
+    llm = cliente(sessao)
+    assert llm.gerar_json(MENSAGENS, SCHEMA, "saida") == '{"a": 1}'
     assert esperas == [1.5]
+    # O benchmark desconta esse tempo da latência medida.
+    assert llm.segundos_em_espera == 1.5
 
 
 def test_erro_http_vira_erro_llm() -> None:
     sessao = SessaoFalsa(RespostaFalsa(401, {"error": {"message": "chave inválida"}}))
     with pytest.raises(ErroLLM, match="401.*chave inválida"):
         cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida")
+
+
+def test_geracao_recusada_pelo_schema_vira_erro_proprio() -> None:
+    corpo = {
+        "error": {
+            "message": "Failed to validate JSON.",
+            "code": "json_validate_failed",
+            "failed_generation": '{"rota": 1}',
+        }
+    }
+    sessao = SessaoFalsa(RespostaFalsa(400, corpo))
+    with pytest.raises(ErroSaidaForaDoSchema, match="400") as erro:
+        cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida")
+    assert erro.value.geracao == '{"rota": 1}'
+
+
+def test_outro_http_400_continua_erro_llm_comum() -> None:
+    sessao = SessaoFalsa(
+        RespostaFalsa(400, {"error": {"message": "modelo inválido", "code": "x"}})
+    )
+    with pytest.raises(ErroLLM) as erro:
+        cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida")
+    assert not isinstance(erro.value, ErroSaidaForaDoSchema)
 
 
 def test_falha_de_conexao_vira_erro_llm() -> None:
@@ -153,3 +181,29 @@ def test_desiste_depois_de_esgotar_as_esperas(monkeypatch) -> None:
     sessao = SessaoFalsa(*[limite] * (modulo_llm.MAX_ESPERAS_LIMITE + 1))
     with pytest.raises(ErroLLM, match="429"):
         cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida")
+
+
+def test_cota_diaria_falha_na_hora_sem_esperar(monkeypatch) -> None:
+    esperas = []
+    monkeypatch.setattr(modulo_llm.time, "sleep", esperas.append)
+    mensagem = (
+        "Rate limit reached for model `openai/gpt-oss-20b` in organization "
+        "`org_01abc` service tier `on_demand` on tokens per day (TPD): "
+        "Limit 200000, Used 199142, Requested 3670. Please try again in 20m14.784s."
+    )
+    limite = RespostaFalsa(429, {"error": {"message": mensagem}})
+    with pytest.raises(ErroCotaEsgotada, match="tokens per day") as erro:
+        cliente(SessaoFalsa(limite)).gerar_json(MENSAGENS, SCHEMA, "saida")
+    assert esperas == []
+    assert erro.value.segundos_para_liberar == pytest.approx(20 * 60 + 14.784 + 0.5)
+    # O identificador da conta não vai para logs nem resultados.
+    assert "org_01abc" not in str(erro.value)
+
+
+def test_esperas_esgotadas_tambem_sao_cota_esgotada(monkeypatch) -> None:
+    monkeypatch.setattr(modulo_llm.time, "sleep", lambda _: None)
+    limite = RespostaFalsa(429, {}, {"retry-after": "1"})
+    sessao = SessaoFalsa(*[limite] * (modulo_llm.MAX_ESPERAS_LIMITE + 1))
+    with pytest.raises(ErroCotaEsgotada) as erro:
+        cliente(sessao).gerar_json(MENSAGENS, SCHEMA, "saida")
+    assert erro.value.segundos_para_liberar == 1.0
