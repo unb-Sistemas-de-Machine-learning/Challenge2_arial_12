@@ -87,6 +87,10 @@ A interface abre em `http://localhost` e a API em `http://localhost:8000`
 outras: `UI_PORT=8080 API_PORT=8001 docker compose up --build`. A chave fica
 só no `.env`, que não entra na imagem.
 
+O roteiro e os resultados do teste com Groq real estão em
+[Validação da API e do Docker](docs/operacao/validacao-api-docker.md),
+incluindo a dependência do painel completo do PR #36.
+
 ## Base vetorial e recuperação semântica (RAG)
 
 O pipeline em lote (`src/rag/ingestao.py`) lê os 11 PDFs oficiais de `data/raw/`,
