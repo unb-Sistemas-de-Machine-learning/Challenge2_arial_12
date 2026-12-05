@@ -50,7 +50,10 @@ jobs:
           set -euo pipefail
           docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "evidencia-saude:$GITHUB_SHA" .
-          docker save "evidencia-saude:$GITHUB_SHA" | gzip -1 > image.tar.gz
+          docker compose pull prometheus grafana
+          mapfile -t monitoramento < <(docker compose config --images prometheus grafana)
+          test "${#monitoramento[@]}" -eq 2
+          docker save "evidencia-saude:$GITHUB_SHA" "${monitoramento[@]}" | gzip -1 > image.tar.gz
           git archive --format=tar HEAD | gzip -1 > source.tar.gz
 
       - name: Enviar e instalar na VM

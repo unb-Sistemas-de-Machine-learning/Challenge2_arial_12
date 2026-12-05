@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: EvidencIA Saúde
+    type: file
+    options:
+      path: /etc/grafana/dashboards
