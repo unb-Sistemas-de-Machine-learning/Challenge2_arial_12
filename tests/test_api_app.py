@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from prometheus_client.parser import text_string_to_metric_families
 
+from src.agents.guardrails import resposta_abstinencia
 from src.agents.schemas import SaidaConsulta
 from src.api import app as modulo_app
 from src.api.app import criar_app
@@ -107,8 +109,25 @@ def test_health_ok_com_base_vetorial(recuperador_oficial) -> None:
 def test_feedback_registrado(
     recuperador_oficial, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with caplog.at_level("INFO"), _cliente(recuperador_oficial, LLMFalso()) as api:
+    with (
+        caplog.at_level("INFO"),
+        _cliente(recuperador_oficial, LLMFalso(ROTA_MEDICAMENTOS)) as api,
+    ):
+        consulta = api.post(
+            "/api/v1/consultar",
+            json={**ENTRADA_PEDRO, "request_id": FEEDBACK["request_id"]},
+        )
+        assert consulta.status_code == 200
+        versao = consulta.json()["metadados_execucao"]["versao_pipeline"]
         resposta = api.post("/api/v1/feedback", json=FEEDBACK)
+        assert api.post("/api/v1/feedback", json=FEEDBACK).status_code == 201
+        assert (
+            api.post(
+                "/api/v1/feedback", json={**FEEDBACK, "avaliacao": "INUTIL"}
+            ).status_code
+            == 409
+        )
+        metricas = api.get("/metrics").text
 
     assert resposta.status_code == 201
     assert resposta.json() == {
@@ -117,6 +136,49 @@ def test_feedback_registrado(
     }
     # O comentário livre pode ter dado pessoal e não vai para o log (LGPD).
     assert "Texto fictício de teste." not in caplog.text
+    assert FEEDBACK["request_id"] not in metricas
+    assert "Texto fictício de teste." not in metricas
+    assert (
+        f'evidencia_feedback_total{{avaliacao="UTIL",versao_pipeline="{versao}"}} 1.0'
+        in metricas
+    )
+
+
+def test_feedback_para_resposta_desconhecida_nao_e_contado(recuperador_oficial) -> None:
+    with _cliente(recuperador_oficial, LLMFalso()) as api:
+        resposta = api.post("/api/v1/feedback", json=FEEDBACK)
+    assert resposta.status_code == 404
+    assert resposta.json()["erro"]["codigo"] == "FEEDBACK_EXPIRADO"
+
+
+def test_metricas_distinguem_abstencao_e_fora_de_escopo(
+    recuperador_oficial, monkeypatch
+) -> None:
+    with _cliente(recuperador_oficial, LLMFalso()) as api:
+        for rota in ("evidencia_insuficiente", "fora_de_escopo"):
+            resposta = resposta_abstinencia(FEEDBACK["request_id"], rota=rota)
+            monkeypatch.setattr(
+                modulo_app, "consultar", lambda *a, resposta=resposta, **k: resposta
+            )
+            assert api.post("/api/v1/consultar", json=ENTRADA_PEDRO).status_code == 200
+        assert api.post("/api/v1/consultar", json={}).status_code == 422
+        metricas = [
+            s
+            for f in text_string_to_metric_families(api.get("/metrics").text)
+            for s in f.samples
+        ]
+    contagens = {
+        s.labels["resultado"]: s.value
+        for s in metricas
+        if s.name == "evidencia_consultas_total" and s.value
+    }
+    assert contagens == {"abstencao": 1, "fora_de_escopo": 1}
+    assert any(
+        s.name == "evidencia_http_duracao_segundos_count"
+        and s.labels == {"endpoint": "/api/v1/consultar", "status": "422"}
+        and s.value == 1
+        for s in metricas
+    )
 
 
 @pytest.mark.parametrize(

@@ -8,6 +8,7 @@ dependencies = [
     "fastembed>=0.9.1",
     "matplotlib>=3.10",
     "mlflow>=3.18.0",
+    "prometheus-client>=0.22",
     "pydantic>=2.10",
     "pymupdf>=2.1",
     "requests>=2.34.2",
