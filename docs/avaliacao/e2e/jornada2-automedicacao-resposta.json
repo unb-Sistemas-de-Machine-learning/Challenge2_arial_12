@@ -1,6 +1,6 @@
 {
-  "request_id": "11a41c7a-0fae-409b-ba56-0c46db6f768b",
-  "timestamp_resposta": "2026-12-06T15:21:59Z",
+  "request_id": "54500529-57f2-4084-a914-44bf0344db4e",
+  "timestamp_resposta": "2026-12-06T23:48:19Z",
   "rota_acionada": "hibrida",
   "agentes_executados": [
     "agente_estruturador_roteador",
@@ -99,7 +99,7 @@
         "pacientes_com_dengue"
       ],
       "trecho_literal": "c. Não utilizar salicilatos ou anti-inflamatórios não esteroides e corticosteroides.",
-      "score_similaridade": 0.877687
+      "score_similaridade": 0.877688
     },
     {
       "evidencia_id": "EV-02",
@@ -127,7 +127,7 @@
         "pacientes_com_dengue"
       ],
       "trecho_literal": "O paciente que busca a unidade de saúde deve ser acolhido e, a seguir, submetido à triagem classificatória de risco.\nA classificação de risco do paciente com dengue é específica, visando reduzir o tempo de espera no serviço de saúde e melhorar a assistência prestada ao paciente. Para essa classificação, foram utilizados os critérios da Política Nacional de Humanização (PNH) do Ministério da Saúde e o estadiamento da doença, conforme apresentado no Quadro 2.\nOs dados de anamnese e exame físico obtidos serão usados para fazer esse estadiamento e orientar as medidas terapêuticas cabíveis.\nQuadro 2 Classificação de risco de acordo com os sinais e sintomas\nAZUL Grupo A Atendimento conforme horário de chegada.\nVERDE Grupo B Prioridade não urgente.\nAMARELO Grupo C Urgência, atendimento o mais rápido possível.\nVERMELHO Grupo D Emergência, paciente com necessidade de atendimento imediato.\nFonte: Brasil (2009).",
-      "score_similaridade": 0.854891
+      "score_similaridade": 0.854892
     },
     {
       "evidencia_id": "EV-04",
@@ -141,7 +141,7 @@
         "pacientes_com_dengue"
       ],
       "trecho_literal": "d. Orientar repouso e prescrever dieta e hidratação oral, conforme orientações (Quadro 3).\ne. Orientar o paciente a não se automedicar e a procurar imediatamente o serviço de urgência, em caso de sangramentos ou surgimento de sinais de alarme.\nf. Agendar o retorno para reavaliação clínica no dia de melhora da febre, em função do possível início da fase crítica. Caso não haja defervescência, retornar no quinto dia da doença.\ng. Preencher o cartão de acompanhamento da dengue e liberar o paciente para o domicílio com orientações.\nh. Orientar em relação às medidas de eliminação de criadouros do Aedes aegypti, conforme cenário entomológico local.\ni. Reforçar o uso de repelentes em pacientes sintomáticos suspeitos de dengue, pois na viremia podem ser fonte do vírus para o mosquito e contribuir com a transmissão.\nj. Esclarecer ao paciente que exames específicos para a confirmação não são necessários para a conduta terapêutica.",
-      "score_similaridade": 0.86091
+      "score_similaridade": 0.860909
     },
     {
       "evidencia_id": "EV-05",
@@ -178,6 +178,6 @@
     "versao_prompt": "prompts-v1.0.0",
     "versao_indice_rag": "corpus-v1.0.0",
     "modelo_llm": "openai/gpt-oss-20b",
-    "latencia_ms": 2963
+    "latencia_ms": 3232
   }
 }

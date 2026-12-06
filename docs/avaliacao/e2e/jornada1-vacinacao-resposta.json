@@ -1,6 +1,6 @@
 {
-  "request_id": "a1a53d46-c7e1-4dad-94e4-bad8a5e9121b",
-  "timestamp_resposta": "2026-12-06T15:21:44Z",
+  "request_id": "0184f5fc-f3fe-4dbc-8ddd-ce4aed7db757",
+  "timestamp_resposta": "2026-12-06T23:48:07Z",
   "rota_acionada": "triagem_vacinal",
   "agentes_executados": [
     "agente_estruturador_roteador",
@@ -141,7 +141,7 @@
         "adulto"
       ],
       "trecho_literal": "Atualização do Cartão de Vacinas Pessoas com recomendação para vacinação influenza na rotina que não receberam as suas doses, recomenda-se atualizar seus esquemas vacinais ainda durante a temporada para fins de maior proteção durante a sazonalidade viral. A vacina está disponível durante todo o ano nas salas de vacina da rede pública e, de modo especial e oportuno, na temporada de gripe.",
-      "score_similaridade": 0.866719
+      "score_similaridade": 0.86672
     },
     {
       "evidencia_id": "EV-06",
@@ -172,7 +172,7 @@
         "imunossuprimido"
       ],
       "trecho_literal": "A vacinação contra a febre amarela é uma medida eficaz de saúde pública para prevenir a doença, oferecendo segurança comprovada pela experiência acumulada ao longo dos anos. No entanto, é importante ressaltar as principais contraindicações à vacinação, como alergias graves a componentes da vacina, histórico de reação alérgica severa a dose anterior, gestantes, lactantes e imunossuprimidos. Para informações adicionais sobre as contraindicações e precauções para vacinação, consultar o Manual dos Centros de Referência para Imunobiológicos Especiais (CRIE), 6ª edição, 2023, disponível online.",
-      "score_similaridade": 0.886416
+      "score_similaridade": 0.886417
     },
     {
       "evidencia_id": "EV-08",
@@ -229,7 +229,7 @@
         "lactante"
       ],
       "trecho_literal": "Não use QDENGA se você estiver grávida ou amamentando. Se você: • estiver em idade fértil, precauções necessárias deverão ser tomadas para evitar a gravidez durante um mês após a vacinação com QDENGA; • achar que pode estar grávida ou estiver planejando ter um bebê, peça orientação ao seu médico, antes de usar QDENGA.\nEste medicamento não deve ser utilizado por mulheres grávidas.",
-      "score_similaridade": 0.872971
+      "score_similaridade": 0.87297
     },
     {
       "evidencia_id": "EV-12",
@@ -254,6 +254,6 @@
     "versao_prompt": "prompts-v1.0.0",
     "versao_indice_rag": "corpus-v1.0.0",
     "modelo_llm": "openai/gpt-oss-20b",
-    "latencia_ms": 3548
+    "latencia_ms": 4355
   }
 }

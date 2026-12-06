@@ -268,6 +268,10 @@ CI e só rodam com `EVIDENCIA_E2E=1`. Com os serviços no ar:
 EVIDENCIA_E2E=1 uv run --env-file .env --with playwright pytest tests/e2e -v
 ```
 
+No PowerShell: `$env:EVIDENCIA_E2E = "1"; uv run --env-file .env --with playwright pytest tests/e2e -v`.
+Para rodar contra a VM de produção por túnel SSH, veja a Seção 2.1 de
+[Testes ponta a ponta](docs/avaliacao/testes-ponta-a-ponta.md).
+
 Os testes pela interface usam o Google Chrome instalado na máquina. Sem o
 `--with playwright`, só os testes pela API rodam. Com
 `EVIDENCIA_E2E_SAIDA=<pasta>`, as respostas e as capturas de tela ficam nessa
