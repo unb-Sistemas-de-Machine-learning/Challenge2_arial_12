@@ -17,12 +17,12 @@ sugestões para quem apresenta.
 | 8 | Onde o LLM puro falha | Inventa a fonte, abstém demais, erra a gravidade. | [Benchmark, Seção 5.2](/avaliacao/benchmark-llm-puro-vs-rag.md) |
 | 9 | Testes ponta a ponta | As duas jornadas no Docker Compose, da entrada ao voto no Grafana. | [Testes ponta a ponta](/avaliacao/testes-ponta-a-ponta.md) |
 | 10 | Telas das jornadas | O painel de cada jornada na interface. | [Testes ponta a ponta](/avaliacao/testes-ponta-a-ponta.md) |
-| 11 | Monitoramento e MLflow | Painel do Grafana com os votos e comparação dos runs no MLflow. | [Feedback e monitoramento](/operacao/feedback-monitoramento-reindexacao.md) |
+| 11 | Monitoramento e MLflow | Painel do Grafana com os votos, comparação dos runs no MLflow e a versão `Production` no Model Registry, ligada ao benchmark. | [Feedback e monitoramento](/operacao/feedback-monitoramento-reindexacao.md), [Model Registry](/operacao/model-registry.md) |
 | 12 | As 5 perguntas de MLOps | O que foi entregue para cada pergunta. | [5 Perguntas](/arquitetura/perguntas-fundamentais-mlops.md) |
 | 13 | Riscos críticos | Riscos clínicos, alucinação, escopo e LGPD, com a evidência de cada mitigação. | [Riscos e LGPD](/governanca/riscos-vies-etica-lgpd.md) |
-| 14 | Limitações | Avaliação pequena, cobertura fechada, LLM gratuito, Registry parcial, demo sem TLS. | [Relatório, Seção 8.1](/entrega/relatorio-final.md) |
+| 14 | Limitações | Avaliação pequena, cobertura fechada, LLM gratuito, MLflow sem autenticação, demo sem TLS. | [Relatório, Seção 8.1](/entrega/relatorio-final.md) |
 | 15 | Demonstração ao vivo | As duas jornadas na URL pública e o voto no Grafana. | [Operação na VM Azure](/operacao/deploy-azure.md) |
-| 16 | Próximos passos | Ampliar a avaliação, fechar o Registry, funcionalidades pós-MVP. | [Relatório, Seção 10](/entrega/relatorio-final.md) |
+| 16 | Próximos passos | Ampliar a avaliação, verificar o Registry a cada deploy, funcionalidades pós-MVP. | [Relatório, Seção 10](/entrega/relatorio-final.md) |
 
 ## Roteiro da demonstração
 
@@ -46,6 +46,9 @@ sugestões para quem apresenta.
 7. Abra o painel do Grafana (`/d/evidencia-operacao`; na VM, pelo túnel SSH
    descrito no [guia de operação](/operacao/feedback-monitoramento-reindexacao.md))
    e mostre as consultas por rota e a aprovação por versão.
+8. No mesmo túnel, abra o MLflow (porta 5000) em **Model registry** →
+   `evidencia-saude-multiagentes-rag` → **Version 1**: mostre o stage
+   `Production` e o **Source Run**, que leva ao 100% do benchmark.
 
 **Plano B.** O plano gratuito do Groq pode demorar ou esgotar a cota. Se a
 consulta passar de um minuto, siga com as capturas da validação de 06/12 em

@@ -32,7 +32,7 @@ Esta documentação consolida a concepção do produto, a arquitetura de MLOps s
 | **Entrega Final** | [Relatório Técnico Final](/entrega/relatorio-final.md) | Consolidação do problema, da arquitetura implementada, das 5 perguntas de MLOps, do benchmark, dos testes ponta a ponta, do monitoramento e das limitações. |
 | **Entrega Final** | [Apresentação](/entrega/apresentacao.md) | Roteiro dos slides e da demonstração ao vivo. |
 | **Concepção** | [Challenge 2 e Essential Question](/concepcao/challenge-e-essential-question.md) | Formalização da Big Idea, restrições do desafio, *Essential Question* e Roadmap (26/10 a 07/12). |
-| **Concepção** | [Lean Inception e Canvas MVP](/concepcao/lean-inception.md) | Visão do produto, É/Não É/Faz/Não Faz, Jornadas de usuário, Clusters de escopo, Canvas MVP e Horizonte Pós-MVP. |
+| **Concepção** | [Lean Inception e Canvas MVP](/concepcao/lean-inception.md) | Visão do produto, É/Não É/Faz/Não Faz, Personas (Mariana e Pedro), Jornadas de usuário, Clusters de escopo, Canvas MVP e Horizonte Pós-MVP. |
 | **Arquitetura & MLOps** | [As 5 Perguntas Fundamentais de MLOps](/arquitetura/perguntas-fundamentais-mlops.md) | Resposta estruturada às 5 perguntas fundamentais da disciplina de MLOps conectando concepção, operação e governança. |
 | **Arquitetura & MLOps** | [Papéis e Responsabilidades (R1 a R7)](/arquitetura/papeis-e-responsabilidades.md) | Mapeamento dos 7 papéis de MLOps (Kreuzberger et al., 2023) entre os 5 integrantes do grupo e Matriz RACI. |
 | **Arquitetura & MLOps** | [ADR-001: Arquitetura MLOps sob Custo Zero](/arquitetura/adr-001-arquitetura-mlops-mvp.md) | Decisões arquiteturais sobre os 9 componentes de MLOps (C1 a C9): adoções, simplificações e omissões justificadas no MVP. |

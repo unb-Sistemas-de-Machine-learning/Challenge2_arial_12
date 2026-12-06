@@ -14,7 +14,6 @@
   * [ADR-001: Arquitetura MLOps sob Custo Zero](/arquitetura/adr-001-arquitetura-mlops-mvp.md)
   * [Contrato JSON e Metadados do RAG](/arquitetura/contrato-json-e-metadados-rag.md)
   * [MLflow: Registro Local e Passagem para a Nuvem](/arquitetura/mlflow-local-e-nuvem.md)
-  * [MLflow Model Registry: Versão em Produção](/operacao/model-registry.md)
 
 * **Dados**
   * [Data Card do Corpus Oficial](/data_card.md)
@@ -29,6 +28,7 @@
 
 * **Operação**
   * [Feedback, Monitoramento e Reindexação](/operacao/feedback-monitoramento-reindexacao.md)
+  * [MLflow Model Registry: Versão em Produção](/operacao/model-registry.md)
   * [Deploy Automático](/operacao/deploy-automatico.md)
   * [Operação na VM Azure](/operacao/deploy-azure.md)
   * [Validação da API e do Docker](/operacao/validacao-api-docker.md)

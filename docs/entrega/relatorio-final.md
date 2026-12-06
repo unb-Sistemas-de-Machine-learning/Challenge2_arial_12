@@ -28,9 +28,12 @@ do Ministério da Saúde, sempre com o trecho literal que as sustenta.
 * **Operação:** um `docker compose up` sobe a API, a interface, o Prometheus e
   o Grafana. O voto *Útil*/*Inútil* vira métrica por versão do pipeline, com
   alertas. A `main` é testada e publicada automaticamente numa VM Azure.
+* **Versionamento:** a configuração em produção (prompts, LLM, RAG e *hash*
+  do índice) está registrada no MLflow Model Registry da VM como versão
+  `Production`, ligada ao *run* do benchmark que a validou (Seção 7).
 * **Validação ponta a ponta:** as duas jornadas de usuário foram
-  testadas no Docker Compose da entrada até o voto aparecer no painel do
-  Grafana (Seção 6).
+  testadas da entrada até o voto aparecer no painel do Grafana, no Docker
+  Compose local e na produção (Seção 6).
 
 **Execução em 1 passo** (com Docker e a chave do Groq no `.env`):
 
@@ -96,7 +99,7 @@ sistema:
                  │                                       │ /metrics                │
                  │   Prometheus (:9090) ◄────────────────┘ ──► Grafana (:3000)     │
                  └─────────────────────────────────────────────────────────────────┘
- MLflow (SQLite local): benchmark, índices candidatos da reindexação
+ MLflow (serviço na VM, profile mlflow): benchmark e Model Registry (Production)
  GitHub Actions: CI (Ruff, pytest, promtool) e deploy da main na VM Azure
 ```
 
@@ -125,7 +128,7 @@ Uma consulta segue este caminho (`src/api/orquestrador.py`):
 | C3 Orquestração | Scripts *batch*, sem reindexação autônoma | `src.rag.ingestao` e `src.rag.reindexar` rodam sob demanda; o build da imagem confere o hash do índice contra o manifesto aprovado. | `#11`/PR #30, `#22`/PR #41 |
 | C4 Base vetorial | Base local com metadados | ChromaDB + `fastembed` (`intfloat/multilingual-e5-large`), 383 *chunks* de 11 documentos, gerada dentro da imagem. | `#11`, `#14`/PR #32 |
 | C5 Modelos | APIs gratuitas, sem treino | Groq free tier (`openai/gpt-oss-20b`, temperatura 0) só no roteador. Os especialistas são determinísticos. | `#13`/PR #31 |
-| C6 Registry | MLflow Model Registry | Índices candidatos registrados em `evidencia-saude-indice-rag` com `validacao=pendente`. O registro de prompts e configurações (`#20`) não foi concluído. | `#22`/PR #41, `#20` |
+| C6 Registry | MLflow Model Registry | Pacote em produção (prompts dos 3 agentes, LLM, embeddings, `top_k`, limiar e manifesto do índice) registrado em `evidencia-saude-multiagentes-rag` como v1 em `Production`, ligado ao *run* do benchmark. A promoção recusa rodadas abaixo da meta e configurações diferentes da avaliada. Índices candidatos da reindexação vão para `evidencia-saude-indice-rag` com `validacao=pendente`. | `#20`/PR #42, `#22`/PR #41 |
 | C7 Tracking | MLflow Tracking | Benchmark registrado no MLflow local (SQLite), com run pai, runs por sistema e artefatos. | `#18`/PR #39 |
 | C8 Serving | API REST em Docker + Streamlit | FastAPI e Streamlit na mesma imagem, em serviços separados; a interface só fala com a API por HTTP. | `#21`/PR #38, `#17`/PR #36 |
 | C9 Monitoramento | Prometheus + Grafana, sem ação autônoma | Painel com 6 visualizações e 2 alertas (votos *Inútil* ≥ 30% e abstenção ≥ 20%), só para revisão humana. | `#22`/PR #41 |
@@ -138,10 +141,11 @@ Uma consulta segue este caminho (`src/api/orquestrador.py`):
   reproduzível e auditável, ao custo de cobrir só o que as regras conhecem.
 * **Citação estrita.** Uma citação só vale se o trecho literal existe no
   *chunk* recuperado. O mesmo critério é usado nos *guardrails* e no benchmark.
-* **MLflow local.** O plano gratuito do Render não tem disco persistente, então
-  o Tracking ficou num SQLite local; a rodada oficial pode ser registrada em
-  outro servidor sem chamar o LLM
-  ([MLflow local e nuvem](/arquitetura/mlflow-local-e-nuvem.md)).
+* **MLflow na VM, sem nuvem paga.** O plano gratuito do Render não tem disco
+  persistente, então o benchmark foi registrado num SQLite local e versionado
+  em `resultados.json`. O servidor compartilhado é o serviço `mlflow` do
+  Compose, na VM, com volume próprio; a rodada oficial é importada nele sem
+  chamar o LLM ([MLflow local e nuvem](/arquitetura/mlflow-local-e-nuvem.md)).
 * **Cota do LLM gratuito.** O cliente trata `429`, recusa de schema e cota
   diária esgotada; o benchmark pode ser retomado de onde parou.
 * **Feedback sem dados pessoais.** A API guarda por até uma hora só a ligação
@@ -161,7 +165,7 @@ Abaixo, o que o projeto entregou para cada uma.
 | 1 | Qual é o problema, o valor e como validá-lo? | Essential Question e jornadas de usuário; golden dataset com 9 casos críticos; benchmark com meta de 100% nos críticos e nas citações, atingida pelo Multiagentes + RAG. |
 | 2 | Quem responde por cada etapa? | Papéis `R1`–`R7` entre os 5 integrantes ([Papéis](/arquitetura/papeis-e-responsabilidades.md)); cada issue tem responsável e PR revisado. |
 | 3 | Quais componentes adotar e onde a automação para? | Tabela da Seção 3.1. A automação cobre CI, build com índice aprovado, deploy, coleta de métricas e alertas. Ela para antes de mudar o conhecimento clínico: a reindexação gera um candidato pendente de validação. |
-| 4 | Como versionar e entregar de forma desacoplada? | PDFs com sha256 no catálogo, manifesto do índice com hashes, prompts versionados em pastas `v1/`, golden dataset versionado, runs no MLflow com o commit de origem, API REST com contrato tipado e interface separada. |
+| 4 | Como versionar e entregar de forma desacoplada? | PDFs com sha256 no catálogo, manifesto do índice com hashes, prompts versionados em pastas `v1/`, golden dataset versionado, runs no MLflow com o commit de origem, versão `Production` no Model Registry conferida contra o `/health` da API, API REST com contrato tipado e interface separada. |
 | 5 | Como evitar regressões e monitorar? | 600+ testes automatizados na CI, benchmark que falha abaixo da meta, testes ponta a ponta das jornadas, painel e alertas no Grafana, política *fail-safe* e operação *stateless* conforme a LGPD. |
 
 ---
@@ -218,7 +222,10 @@ docker compose up --build --wait
 EVIDENCIA_E2E=1 uv run --env-file .env --with playwright pytest tests/e2e -v
 ```
 
-**Resultado de 06/12/2026: 6 testes aprovados em 95 s.**
+**Resultado de 06/12/2026: 6 testes aprovados em duas rodadas.** A primeira
+rodou no Compose local (95 s). A segunda rodou na **produção**, contra a VM
+Azure por túnel SSH, depois do merge do Model Registry (110 s). As duas
+devolveram os mesmos selos, itens e evidências.
 
 | Jornada | Selo | Rota | O que a resposta trouxe | Voto *Útil* |
 | :--- | :--- | :--- | :--- | :--- |
@@ -263,7 +270,7 @@ pipeline e taxa de abstenção. Os 2 alertas (votos *Inútil* ≥ 30% e abstenç
 
 ![Painel de operação do Grafana depois dos votos das jornadas](../avaliacao/e2e/grafana-operacao.png)
 
-A captura é da validação de 06/12, logo depois dos votos: API saudável,
+A captura é da validação local de 06/12, logo depois dos votos: API saudável,
 aprovação de 100% na versão `v0.1.0`, abstenção de 0% e nenhum alerta.
 
 **MLflow.** O benchmark fica no experimento `evidencia-saude-benchmark` do
@@ -281,6 +288,19 @@ críticos, no selo e no status dos itens. O `llm_puro` tem 0,556, 0,526 e
 0,375. O `acerto_rota` do LLM puro é `NaN` porque ele não tem roteador. Os
 dois runs duram poucos milissegundos porque registram resultados já salvos;
 a rodada com o LLM é feita antes, pelo `src.eval.benchmark`.
+
+**Model Registry.** A configuração em produção está registrada no MLflow da
+VM como `evidencia-saude-multiagentes-rag` **v1**, no stage `Production` e
+com o alias `production`. O pacote da versão traz os prompts dos 3 agentes, a
+configuração do LLM e dos embeddings, `top_k`, o limiar e o manifesto do
+índice com o `hash_indice`. A versão foi registrada dentro do *run*
+`multiagentes_rag` da rodada oficial, então o link da versão leva às métricas
+do benchmark (linhagem). O comando `python -m src.registro.promocao promover`
+recusa rodadas abaixo da meta e configurações diferentes da avaliada. O
+`verificar` comparou a versão com o `/health` da API publicada e respondeu
+`Produção confere com a versão registrada.` Na CI, um teste falha se a `main`
+mudar prompts, RAG, índice ou LLM sem uma nova rodada do benchmark
+([Model Registry](/operacao/model-registry.md)).
 
 A reindexação (`src.rag.reindexar`) também usa o MLflow: cada índice
 candidato é registrado no modelo `evidencia-saude-indice-rag` com
@@ -323,9 +343,9 @@ evidência de que funciona.
   levar de segundos a cerca de um minuto, conforme a fila do provedor.
 * **Feedback temporário.** A ligação entre resposta e voto fica na memória da
   API por até uma hora e se perde num reinício.
-* **Governança incompleta no Registry.** Índices candidatos já são
-  registrados, mas prompts e configurações ainda não (`#20`). O MLflow
-  oficial é local.
+* **MLflow sem autenticação.** O MLflow da VM não tem login e só é acessível
+  por túnel SSH. O banco fica num volume Docker, sem backup automático. A
+  promoção e a verificação são manuais, feitas depois do deploy.
 * **Demonstração sem TLS.** A VM Azure serve HTTP sem domínio, adequada só a
   casos sintéticos. Os relatos não devem conter dados pessoais.
 * **Não é um médico.** O sistema não diagnostica, não prescreve e não
@@ -348,7 +368,7 @@ evidência de que funciona.
 | `#17` | Painel de apoio à decisão | [#36](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/36) |
 | `#18` | MLflow e benchmark LLM puro × Multiagentes + RAG | [#39](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/39) |
 | `#19` | *Guardrails* de saída | [#33](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/33) |
-| `#20` | Registry de prompts, configurações e índice | em aberto |
+| `#20` | Registry de prompts, configurações e índice | [#42](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/42) |
 | `#21` | API REST e Docker Compose | [#38](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/38) |
 | `#22` | Feedback, monitoramento e reindexação | [#41](https://github.com/unb-Sistemas-de-Machine-learning/Challenge2_arial_12/pull/41) |
 | `#23` | Testes ponta a ponta, relatório e apresentação | este trabalho |
@@ -360,9 +380,9 @@ evidência de que funciona.
 ## 10. Próximos passos
 
 1. Revisar o golden dataset v3.0.0 e ampliá-lo com mais casos por documento.
-2. Concluir o registro de prompts e configurações no MLflow Registry (`#20`)
-   e promover versões só com o benchmark na meta.
-3. Levar o MLflow a um servidor com disco persistente.
+2. Automatizar o `verificar` do Model Registry no deploy, para que uma
+   versão diferente da `Production` não seja publicada sem aviso.
+3. Proteger o MLflow com autenticação e fazer backup do volume.
 4. Implementar as funcionalidades do
    [Horizonte Pós-MVP](/concepcao/lean-inception.md?id=horizonte-pos-mvp)
    (OCR do cartão, áudio, ingestão periódica com aprovação humana), com o
