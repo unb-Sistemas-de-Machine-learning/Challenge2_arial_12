@@ -36,3 +36,12 @@ jobs:
 
       - name: Executar testes com pytest
         run: uv run --no-sync pytest
+
+      - name: Validar Prometheus e regras de alerta
+        run: |
+          docker compose config --quiet
+          imagem=$(docker compose config --images prometheus)
+          for verificacao in 'check config prometheus.yml' 'test rules testes-alertas.yml'; do
+            docker run --rm -v "$PWD/infra/monitoramento/prometheus:/etc/prometheus:ro" \
+              -w /etc/prometheus --entrypoint /bin/promtool "$imagem" $verificacao
+          done

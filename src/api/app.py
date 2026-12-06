@@ -9,8 +9,8 @@ Rotas e erros da Seção 7 do contrato
   ``ok``, ``versoes`` traz prompts, pipeline, RAG e ``hash_indice`` em
   execução, para conferir com o Model Registry (issue #20).
 
-Para subir: ``uv run uvicorn src.api.app:app``. O ``/metrics`` (Prometheus)
-fica com a issue #22.
+Para subir: ``uv run uvicorn src.api.app:app``. ``GET /metrics`` é raspado
+pelo Prometheus.
 """
 
 from __future__ import annotations
@@ -18,17 +18,20 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 from datetime import datetime
+from time import perf_counter
 from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 from src.agents.guardrails import VERSAO_PIPELINE
 from src.agents.llm import ClienteLLM, ErroLLM
 from src.agents.prompts import VERSAO_PROMPTS
 from src.agents.schemas import EntradaConsulta
+from src.api.monitoramento import Avaliacao, FeedbackTemporario, MetricasAPI
 from src.api.orquestrador import consultar
 from src.rag.recuperacao import K_PADRAO, ErroRecuperacao, Recuperador
 
@@ -48,8 +51,8 @@ class Feedback(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    request_id: str = Field(min_length=1)
-    avaliacao: Literal["UTIL", "INUTIL"]
+    request_id: UUID4
+    avaliacao: Avaliacao
     motivo_opcional: (
         Literal[
             "clara_e_confiavel",
@@ -113,6 +116,30 @@ def criar_app(
         version="0.1.0",
         lifespan=ciclo_de_vida,
     )
+    metricas = MetricasAPI(lambda: estado["recuperador"] is not None, VERSAO_PIPELINE)
+    votos = FeedbackTemporario(metricas.feedback)
+
+    @app.middleware("http")
+    async def medir_http(request: Request, call_next):
+        inicio = perf_counter()
+        status = 500
+        try:
+            resposta = await call_next(request)
+            status = resposta.status_code
+            return resposta
+        finally:
+            rota = getattr(request.scope.get("route"), "path", None)
+            if rota != "/metrics":
+                metricas.duracao.labels(rota or "desconhecida", str(status)).observe(
+                    perf_counter() - inicio
+                )
+
+    @app.get("/metrics", include_in_schema=False)
+    def rota_metricas() -> Response:
+        return Response(
+            generate_latest(metricas.registry),
+            headers={"Content-Type": CONTENT_TYPE_LATEST},
+        )
 
     @app.exception_handler(RequestValidationError)
     async def payload_invalido(
@@ -163,18 +190,39 @@ def criar_app(
                 MENSAGEM_ERRO_INTERNO,
                 request_id=request_id,
             )
+        votos.registrar_consulta(
+            resposta.request_id, resposta.metadados_execucao.versao_pipeline
+        )
+        resultado = "respondida"
+        if resposta.rota_acionada == "fora_de_escopo":
+            resultado = "fora_de_escopo"
+        elif resposta.classificacao_risco == "EVIDENCIA_INSUFICIENTE":
+            resultado = "abstencao"
+        metricas.consultas.labels(resposta.rota_acionada, resultado).inc()
         return JSONResponse(content=resposta.model_dump(mode="json"))
 
     @app.post("/api/v1/feedback", status_code=201)
-    def rota_feedback(feedback: Feedback) -> dict[str, str]:
-        # O comentário livre fica fora do log: pode trazer dado pessoal (LGPD).
-        logger.info(
-            "feedback_registrado request_id=%s avaliacao=%s motivo=%s",
-            feedback.request_id,
-            feedback.avaliacao,
-            feedback.motivo_opcional,
+    def rota_feedback(feedback: Feedback) -> JSONResponse:
+        status = votos.votar(feedback.request_id, feedback.avaliacao)
+        request_id = str(feedback.request_id)
+        if status == 404:
+            return _erro(
+                404,
+                "FEEDBACK_EXPIRADO",
+                "Esta resposta não está mais disponível para avaliação.",
+                request_id=request_id,
+            )
+        if status == 409:
+            return _erro(
+                409,
+                "FEEDBACK_JA_REGISTRADO",
+                "Esta resposta já recebeu uma avaliação.",
+                request_id=request_id,
+            )
+        return JSONResponse(
+            status_code=201,
+            content={"status": "registrado", "request_id": request_id},
         )
-        return {"status": "registrado", "request_id": feedback.request_id}
 
     @app.get("/health")
     def rota_health() -> JSONResponse:

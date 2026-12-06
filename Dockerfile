@@ -25,7 +25,7 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY --chown=app:app . .
 
 # Gera data/vectorstore e baixa o modelo para data/modelos (passo demorado).
-RUN python -m src.rag.ingestao
+RUN python -m src.rag.ingestao --verificar-aprovacao
 
 EXPOSE 8000 8501
 

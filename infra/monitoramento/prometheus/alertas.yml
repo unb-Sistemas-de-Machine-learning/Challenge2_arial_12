@@ -1,0 +1,23 @@
+groups:
+  - name: qualidade_evidencia
+    rules:
+      - alert: FeedbackNegativoElevado
+        expr: |
+          (
+            sum(increase(evidencia_feedback_total{avaliacao="INUTIL"}[30m]))
+            / sum(increase(evidencia_feedback_total[30m])) >= 0.30
+          )
+          and sum(increase(evidencia_feedback_total[30m])) >= 10
+        for: 5m
+        annotations:
+          summary: "30% ou mais dos votos em 30 minutos foram Inútil."
+      - alert: AbstencaoRAGElevada
+        expr: |
+          (
+            sum(increase(evidencia_consultas_total{resultado="abstencao"}[30m]))
+            / sum(increase(evidencia_consultas_total{resultado=~"respondida|abstencao"}[30m])) >= 0.20
+          )
+          and sum(increase(evidencia_consultas_total{resultado=~"respondida|abstencao"}[30m])) >= 10
+        for: 5m
+        annotations:
+          summary: "20% ou mais das consultas no escopo abstiveram-se em 30 minutos."

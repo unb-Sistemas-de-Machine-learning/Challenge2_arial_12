@@ -5,13 +5,17 @@ push na `main` executa o workflow **Deploy Azure**. O fluxo é:
 
 1. Executar o mesmo CI dos PRs (Ruff, formatação e pytest).
 2. Construir no runner do GitHub uma imagem com o SHA do commit, já com a base
-   vetorial e o modelo de embeddings. Não usa a chave do Groq.
-3. Enviar imagem e código versionado para a VM por SSH.
-4. Atualizar os containers e aguardar API e UI saudáveis.
+   vetorial e o modelo de embeddings. O build verifica o hash aprovado e não
+   usa a chave do Groq.
+3. Enviar a imagem da aplicação, as imagens de monitoramento e o código
+   versionado para a VM por SSH.
+4. Atualizar os containers, aguardar os serviços saudáveis e verificar a
+   primeira coleta da API pelo Prometheus.
 5. Registrar o commit em `/home/azureuser/evidencia-saude/REVISION`.
 
 Se a atualização dos containers falhar, o script tenta restaurar a imagem e o
-Compose anteriores e deixa o workflow com erro, mesmo se o rollback funcionar.
+Compose anteriores, incluindo a configuração de monitoramento, e deixa o
+workflow com erro, mesmo se o rollback funcionar.
 A construção e o envio acontecem antes de interromper a versão antiga. A troca
 dos containers pode causar uma breve indisponibilidade; este fluxo não é blue/green.
 

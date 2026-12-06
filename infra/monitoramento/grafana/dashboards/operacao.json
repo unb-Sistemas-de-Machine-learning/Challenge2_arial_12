@@ -1,0 +1,272 @@
+{
+  "uid": "evidencia-operacao",
+  "title": "EvidencIA Saúde — Operação",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Estado da API",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Indisponível",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Saudável",
+                  "color": "green"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "min(up{job=\"api\"}) * (min(evidencia_api_saudavel) or vector(0))",
+          "legendFormat": "API",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latência média da API REST",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "sum by (endpoint) (rate(evidencia_http_duracao_segundos_sum{endpoint=~\"/api/v1/.*\"}[$__rate_interval])) / sum by (endpoint) (rate(evidencia_http_duracao_segundos_count{endpoint=~\"/api/v1/.*\"}[$__rate_interval]))",
+          "legendFormat": "{{endpoint}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Alertas de qualidade",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Sem alerta",
+                  "color": "green"
+                },
+                "1": {
+                  "text": "Revisar",
+                  "color": "red"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "max(ALERTS{alertname=\"FeedbackNegativoElevado\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Feedback negativo",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "max(ALERTS{alertname=\"AbstencaoRAGElevada\",alertstate=\"firing\"}) or vector(0)",
+          "legendFormat": "Abstenção do RAG",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Consultas concluídas por rota",
+      "type": "bargauge",
+      "gridPos": {
+        "x": 6,
+        "y": 8,
+        "w": 18,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "sum by (rota) (increase(evidencia_consultas_total[$__range]))",
+          "legendFormat": "{{rota}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Aprovação e avaliações Inútil por versão",
+      "type": "stat",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 14,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "100 * sum by (versao_pipeline) (increase(evidencia_feedback_total{avaliacao=\"UTIL\"}[$__range])) / (sum by (versao_pipeline) (increase(evidencia_feedback_total[$__range])) > 0)",
+          "legendFormat": "Útil • {{versao_pipeline}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "100 * sum by (versao_pipeline) (increase(evidencia_feedback_total{avaliacao=\"INUTIL\"}[$__range])) / (sum by (versao_pipeline) (increase(evidencia_feedback_total[$__range])) > 0)",
+          "legendFormat": "Inútil • {{versao_pipeline}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Taxa de abstenção no escopo",
+      "type": "stat",
+      "gridPos": {
+        "x": 14,
+        "y": 14,
+        "w": 10,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "evidencia-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "Sem dados"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "evidencia-prometheus"
+          },
+          "expr": "100 * (sum(increase(evidencia_consultas_total{resultado=\"abstencao\"}[$__range])) or vector(0)) / (sum(increase(evidencia_consultas_total{resultado=~\"respondida|abstencao\"}[$__range])) > 0)",
+          "legendFormat": "Abstenção",
+          "instant": true,
+          "range": false
+        }
+      ]
+    }
+  ]
+}

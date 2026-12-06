@@ -26,6 +26,7 @@ from src.ui.cliente import (
     DISCLAIMER_PADRAO,
     ErroConsulta,
     consultar,
+    enviar_feedback,
     url_api,
 )
 from src.ui.contrato import (
@@ -462,6 +463,31 @@ def exibir_resposta(resposta: dict, payload: dict | None = None) -> None:
     if resposta.get("modo_demonstracao") and payload is not None:
         with st.expander("Dados que serão enviados aos agentes (modo demonstração)"):
             st.json(payload)
+    elif payload is not None and url_api() is not None:
+        exibir_feedback(_texto(resposta.get("request_id")))
+
+
+def exibir_feedback(request_id: str) -> None:
+    if not request_id:
+        return
+    if st.session_state.get("feedback_enviado") == request_id:
+        st.success("Obrigado pela avaliação!")
+        return
+    st.write("Esta resposta foi útil?")
+    esquerda, direita = st.columns(2)
+    avaliacao = None
+    if esquerda.button("Útil", key=f"util_{request_id}"):
+        avaliacao = "UTIL"
+    if direita.button("Inútil", key=f"inutil_{request_id}"):
+        avaliacao = "INUTIL"
+    if avaliacao:
+        try:
+            enviar_feedback(request_id, avaliacao)
+        except ErroConsulta as erro:
+            st.error(str(erro))
+        else:
+            st.session_state["feedback_enviado"] = request_id
+            st.rerun()
 
 
 def secao_previsualizacao() -> None:
