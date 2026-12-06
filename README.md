@@ -4,16 +4,53 @@ O EvidencIA Saúde é um assistente de apoio à decisão em saúde baseado em
 evidências oficiais. Consulte a [documentação do projeto](docs/README.md) para
 conhecer o escopo e a arquitetura.
 
+| Entrega final (07/12) | Onde está |
+| --- | --- |
+| Demonstração pública | <http://68.211.148.20> |
+| Relatório técnico final | [docs/entrega/relatorio-final.md](docs/entrega/relatorio-final.md) |
+| Apresentação | [docs/entrega/apresentacao.md](docs/entrega/apresentacao.md) |
+| Evidências dos testes ponta a ponta | [docs/avaliacao/testes-ponta-a-ponta.md](docs/avaliacao/testes-ponta-a-ponta.md) |
+| Benchmark LLM puro × Multiagentes + RAG | [docs/avaliacao/benchmark-llm-puro-vs-rag.md](docs/avaliacao/benchmark-llm-puro-vs-rag.md) |
+
+## Execução em 1 passo
+
+Pré-requisitos: Docker com Compose e uma chave gratuita do
+[Groq](https://console.groq.com/keys). Copie `.env.example` para `.env`,
+preencha `GROQ_API_KEY` e execute na raiz do repositório:
+
+```sh
+docker compose up --build --wait
+```
+
+O comando gera a imagem, a base vetorial dos 11 PDFs oficiais e sobe os quatro
+serviços. O primeiro build demora alguns minutos. O comando termina quando
+todos estão saudáveis:
+
+| Serviço | Endereço |
+| --- | --- |
+| Interface | <http://localhost> |
+| API REST e Swagger | <http://localhost:8000/docs> |
+| Grafana (usuário `admin`, senha `admin` ou `GRAFANA_ADMIN_PASSWORD`) | <http://127.0.0.1:3000/d/evidencia-operacao> |
+| Prometheus | <http://127.0.0.1:9090> |
+
+Para conferir as jornadas de usuário de ponta a ponta, veja
+[Testes ponta a ponta](#testes-ponta-a-ponta). Para parar, use
+`docker compose down`.
+
 ## Estrutura do repositório
 
 | Diretório | Finalidade |
 | --- | --- |
-| `data/` | Dados usados pela ingestão e artefatos locais do RAG |
-| `src/rag/` | Ingestão, indexação e recuperação de documentos |
-| `src/agents/` | Agentes especialistas e orquestração |
-| `src/api/` | API REST |
+| `data/` | PDFs oficiais, catálogo com sha256 e manifesto do índice aprovado |
+| `src/rag/` | Ingestão, indexação, recuperação e reindexação de documentos |
+| `src/agents/` | Agentes, prompts versionados, *guardrails* e orquestração |
+| `src/api/` | API REST e métricas do Prometheus |
 | `src/ui/` | Interface com o usuário |
-| `tests/` | Testes automatizados |
+| `src/eval/` | Golden dataset, benchmark e registro no MLflow |
+| `infra/monitoramento/` | Configuração do Prometheus, alertas e painel do Grafana |
+| `scripts/` | Deploy na VM Azure |
+| `tests/` | Testes automatizados; `tests/e2e/` roda contra o Compose |
+| `docs/` | Documentação Docsify, relatório final e evidências |
 
 ## Configuração local
 
@@ -102,25 +139,16 @@ ela com `EVIDENCIA_API_URL=http://localhost:8000`.
 O [guia de deploy automático](docs/operacao/deploy-automatico.md) explica como
 configurar GitHub Actions para testar e publicar mudanças da `main` na VM Azure.
 
-Com o Docker instalado, um comando sobe a API e a interface já ligadas. A
-imagem gera a base vetorial e baixa o modelo de embeddings durante o build, a
-partir dos PDFs de `data/raw/`; o primeiro build demora alguns minutos.
+A [execução em 1 passo](#execução-em-1-passo) usa o Docker Compose. A imagem
+gera a base vetorial e baixa o modelo de embeddings durante o build, a partir
+dos PDFs de `data/raw/`, e confere o hash do índice com o manifesto aprovado.
+Se alguma porta já estiver em uso, escolha outras:
+`UI_PORT=8080 API_PORT=8001 docker compose up --build --wait`. A chave fica só
+no `.env`, que não entra na imagem.
 
-```sh
-cp .env.example .env   # e coloque a chave em GROQ_API_KEY
-docker compose up --build
-```
-
-A interface abre em `http://localhost` e a API em `http://localhost:8000`
-(`/docs` e `/health`). Se alguma dessas portas já estiver em uso, escolha
-outras: `UI_PORT=8080 API_PORT=8001 docker compose up --build`. A chave fica
-só no `.env`, que não entra na imagem.
-
-O roteiro e os resultados do teste com Groq real estão em
-[Validação da API e do Docker](docs/operacao/validacao-api-docker.md),
-com o histórico da validação anterior à integração do painel. O painel do
-PR #36 já está integrado nesta branch; a VM precisa de um novo deploy para
-recebê-lo. A instalação na VM está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
+A validação anterior, só da API e do Docker, está em
+[Validação da API e do Docker](docs/operacao/validacao-api-docker.md). A
+instalação na VM está descrita em [Operação na VM Azure](docs/operacao/deploy-azure.md).
 
 ## Base vetorial e recuperação semântica (RAG)
 
@@ -212,6 +240,23 @@ uv run --no-sync pytest
 Ao alterar dependências, inclua no mesmo pull request as mudanças em
 `pyproject.toml` e no `uv.lock`.
 
+## Testes ponta a ponta
+
+Os testes de `tests/e2e/` percorrem as duas jornadas de usuário no
+Compose em execução, com o Groq real: da entrada na interface ou na API até o
+voto *Útil* aparecer no Prometheus e no painel do Grafana. Eles ficam fora da
+CI e só rodam com `EVIDENCIA_E2E=1`. Com os serviços no ar:
+
+```sh
+EVIDENCIA_E2E=1 uv run --env-file .env --with playwright pytest tests/e2e -v
+```
+
+Os testes pela interface usam o Google Chrome instalado na máquina. Sem o
+`--with playwright`, só os testes pela API rodam. Com
+`EVIDENCIA_E2E_SAIDA=<pasta>`, as respostas e as capturas de tela ficam nessa
+pasta. Os resultados da validação de entrega estão em
+[Testes ponta a ponta](docs/avaliacao/testes-ponta-a-ponta.md).
+
 ## Contribuidores
 
 <center>
@@ -219,7 +264,7 @@ Ao alterar dependências, inclua no mesmo pull request as mudanças em
   <table style="width: 100%;">
   <tr>
     <td align="center"><a href="https://github.com/andre-maia51"><img style="border-radius: 50%;" src="https://github.com/andre-maia51.png" width="100px;" alt="Imagem de André Maia"/><br /><sub><b>André Maia</b></sub></a></td>
-    <td align="center"><a href="https://github.com/Brenofrds"><img style="border-radius: 50%;" src="https://github.com/Brenofrds.png" width="100px;" alt="Imagem de Bruno Ricardo de Menezes"/><br /><sub><b>Breno Soares Fernandes</b></sub></a></td>
+    <td align="center"><a href="https://github.com/Brenofrds"><img style="border-radius: 50%;" src="https://github.com/Brenofrds.png" width="100px;" alt="Imagem de Breno Soares Fernandes"/><br /><sub><b>Breno Soares Fernandes</b></sub></a></td>
     <td align="center"><a href="https://github.com/EhOBruno"><img style="border-radius: 50%;" src="https://github.com/EhOBruno.png" width="100px;" alt="Imagem de Bruno Ricardo de Menezes"/><br /><sub><b>Bruno Ricardo de Menezes</b></sub></a></td>
     <td align="center"><a href="https://github.com/CADU110"><img style="border-radius: 50%;" src="https://github.com/CADU110.png" width="100px;" alt="Imagem de Carlos Eduardo Mota"/><br /><sub><b>Carlos Eduardo Mota</b></sub></a></td>
     <td align="center"><a href="https://github.com/PhFariaa"><img style="border-radius: 50%;" src="https://github.com/PhFariaa.png" width="100px;" alt="Imagem de Pedro Henrique Faria"/><br /><sub><b>Pedro Henrique Faria</b></sub></a></td>
