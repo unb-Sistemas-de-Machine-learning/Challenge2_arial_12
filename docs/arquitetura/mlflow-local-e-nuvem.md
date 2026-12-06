@@ -1,6 +1,6 @@
 # MLflow: Registro Local da #18 e Passagem para a Nuvem
 
-Esta página diz onde estão os registros do benchmark da issue **`#18`** no MLflow e como levá-los a outro servidor. Ela serve às issues que dependem desses registros: **`#20`** (Model Registry), **`#21`** (Docker Compose) e **`#37`** (deploy público).
+Esta página diz onde estão os registros do benchmark da issue **`#18`** no MLflow e como levá-los a outro servidor. O Model Registry da `#20` está em [MLflow Model Registry: Versão em Produção](/operacao/model-registry.md). Ela serve às issues que dependem desses registros: **`#20`** (Model Registry), **`#21`** (Docker Compose) e **`#37`** (deploy público).
 
 > **Resumo:** a `#18` registra **apenas no MLflow local**, num SQLite na máquina de quem roda o benchmark. Não há servidor MLflow compartilhado nem na nuvem. A rodada oficial completa está versionada no Git em `docs/avaliacao/benchmark/resultados.json`, e qualquer pessoa da equipe a registra em outro MLflow com um comando, sem chamar o LLM.
 
@@ -138,6 +138,8 @@ Cada execução do comando cria um *run* novo. Rode uma vez por servidor e apagu
 
 ## 4. Para a #20: Model Registry com linhagem até a #18
 
+> **Implementado.** O comando `python -m src.registro.promocao promover` segue as regras abaixo: importa a rodada se ela faltar no servidor, registra a versão dentro do *run* `multiagentes_rag` e a põe em `Production`. Veja [MLflow Model Registry: Versão em Produção](/operacao/model-registry.md).
+
 O critério da `#20` pede a "linhagem preservada conectando a versão registrada às métricas obtidas na #18". Para isso:
 
 1. **Mesmo servidor.** O Model Registry só liga uma versão a *runs* do mesmo servidor. Primeiro registre a rodada oficial no MLflow da `#20` (Seção 3). O *backend* SQLite já suporta o Model Registry.
@@ -178,7 +180,7 @@ Um MLflow com SQLite ali perderia os *runs* e o Model Registry.
 
 A API publicada não precisa consultar o MLflow para ser rastreável. Toda resposta já traz em `metadados_execucao` os campos `versao_pipeline`, `versao_prompt`, `versao_indice_rag` e `modelo_llm`. Basta compará-los com a Seção 2.2 para saber se a versão publicada é a avaliada.
 
-O `hash_indice` não está na resposta. Sugestão para a `#37`: mostrá-lo no `/health`, para conferir que a base vetorial publicada é a do manifesto `data/manifests/corpus-v1.0.0.json`.
+O `hash_indice` não está na resposta, mas o `/health` o informa no campo `versoes`, junto com as versões de prompts e pipeline e os parâmetros do RAG. O comando `python -m src.registro.promocao verificar --api <url>` compara esses valores com a versão `Production` do Model Registry (`#20`).
 
 ### 5.4. Segredos
 
@@ -191,7 +193,7 @@ O `hash_indice` não está na resposta. Sugestão para a `#37`: mostrá-lo no `/
 | Issue | O que faz com o MLflow |
 | :--- | :--- |
 | `#18` Benchmark | Registra no MLflow local, versiona `resultados.json` e documenta como levar a rodada a outro servidor (esta página). |
-| `#20` Model Registry | Sobe o MLflow com Model Registry, registra a rodada da `#18` (Seção 3) e registra a versão `Production` ligada a ela (Seção 4). |
+| `#20` Model Registry | Serviço `mlflow` no `docker-compose.yml` (*profile* `mlflow`), promoção da versão `Production` ligada à rodada da `#18` e verificação da produção ([Model Registry](/operacao/model-registry.md)). |
 | `#21` Docker Compose | Coloca o MLflow no `docker-compose.yml`, que passa a ser o servidor compartilhado da equipe. |
 | `#37` Deploy público | Publica a interface e a API sem depender do MLflow online; se a equipe quiser o MLflow na nuvem, usa um serviço com armazenamento persistente (Seção 5.2). |
 
