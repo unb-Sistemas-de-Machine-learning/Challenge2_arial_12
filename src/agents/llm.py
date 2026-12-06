@@ -103,11 +103,12 @@ class ConfigLLM:
     timeout_segundos: float = TIMEOUT_SEGUNDOS
 
     @classmethod
-    def do_ambiente(cls) -> ConfigLLM:
+    def do_ambiente(cls, *, exigir_chave: bool = True) -> ConfigLLM:
+        """Lê a configuração; ``exigir_chave=False`` serve para só registrá-la."""
         chave = (
             os.environ.get("EVIDENCIA_LLM_API_KEY") or os.environ.get("GROQ_API_KEY")
         ) or ""
-        if not chave.strip():
+        if exigir_chave and not chave.strip():
             raise ErroLLM(
                 "Defina EVIDENCIA_LLM_API_KEY (ou GROQ_API_KEY) para usar o LLM."
             )

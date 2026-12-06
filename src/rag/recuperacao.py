@@ -372,6 +372,14 @@ def _limiar_do_ambiente() -> float | None:
     return valor
 
 
+def limiar_padrao(modelo_embedding: str) -> float:
+    """Limiar em uso sem parâmetro explícito: ambiente, senão o do modelo."""
+    do_ambiente = _limiar_do_ambiente()
+    if do_ambiente is not None:
+        return do_ambiente
+    return LIMIAR_POR_MODELO.get(modelo_embedding, LIMIAR_PADRAO)
+
+
 def _abrir_colecao(dir_vectorstore: Path, nome_colecao: str) -> Any:
     if not dir_vectorstore.is_dir():
         raise ErroIndiceIndisponivel(
@@ -453,10 +461,7 @@ class Recuperador:
     def threshold_padrao(self) -> float:
         if self._threshold_padrao is not None:
             return self._threshold_padrao
-        do_ambiente = _limiar_do_ambiente()
-        if do_ambiente is not None:
-            return do_ambiente
-        return LIMIAR_POR_MODELO.get(self._modelo_embedding, LIMIAR_PADRAO)
+        return limiar_padrao(self._modelo_embedding)
 
     def _obter_embedder(self) -> Embedder:
         if self._embedder is None:

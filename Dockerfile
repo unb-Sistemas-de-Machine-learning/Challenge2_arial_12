@@ -14,7 +14,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app
 WORKDIR /app
-RUN chown app:app /app
+# /mlflow guarda o banco e os artefatos do serviço mlflow do compose (#20).
+RUN mkdir /mlflow && chown app:app /app /mlflow
 USER app
 
 # Dependências antes do código: mudar o código não reinstala as bibliotecas.

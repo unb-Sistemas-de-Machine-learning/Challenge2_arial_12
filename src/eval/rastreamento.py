@@ -57,6 +57,17 @@ def uri_padrao() -> str:
     return f"sqlite:///{DIR_MLRUNS / 'mlflow.db'}"
 
 
+def conectar(tracking_uri: str | None = None) -> str:
+    """Aponta o MLflow para o servidor dado, o de ``MLFLOW_TRACKING_URI`` ou o local."""
+    import mlflow
+
+    uri = tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or uri_padrao()
+    if uri.startswith("sqlite:///"):
+        Path(uri.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(uri)
+    return uri
+
+
 def registrar_benchmark(
     *,
     nome_run: str,
@@ -70,10 +81,7 @@ def registrar_benchmark(
     """Cria o *run* pai e um filho por sistema; devolve os IDs."""
     import mlflow
 
-    uri = tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or uri_padrao()
-    if uri.startswith("sqlite:///"):
-        Path(uri.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-    mlflow.set_tracking_uri(uri)
+    uri = conectar(tracking_uri)
     experimento_id = _experimento(mlflow, experimento, uri)
     commit_registro = revisao_codigo()
     todas_tags = {

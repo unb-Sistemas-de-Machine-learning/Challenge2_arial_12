@@ -5,7 +5,9 @@ Rotas e erros da Seção 7 do contrato
 
 * ``POST /api/v1/consultar``: estruturador → agentes → guardrails (Seção 5).
 * ``POST /api/v1/feedback``: avaliação *Útil*/*Inútil* (Seção 6).
-* ``GET /health``: ``ok`` ou ``degraded`` (base vetorial indisponível).
+* ``GET /health``: ``ok`` ou ``degraded`` (base vetorial indisponível). Com
+  ``ok``, ``versoes`` traz prompts, pipeline, RAG e ``hash_indice`` em
+  execução, para conferir com o Model Registry (issue #20).
 
 Para subir: ``uv run uvicorn src.api.app:app``. ``GET /metrics`` é raspado
 pelo Prometheus.
@@ -27,10 +29,11 @@ from pydantic import UUID4, BaseModel, ConfigDict, Field
 
 from src.agents.guardrails import VERSAO_PIPELINE
 from src.agents.llm import ClienteLLM, ErroLLM
+from src.agents.prompts import VERSAO_PROMPTS
 from src.agents.schemas import EntradaConsulta
 from src.api.monitoramento import Avaliacao, FeedbackTemporario, MetricasAPI
 from src.api.orquestrador import consultar
-from src.rag.recuperacao import ErroRecuperacao, Recuperador
+from src.rag.recuperacao import K_PADRAO, ErroRecuperacao, Recuperador
 
 logger = logging.getLogger(__name__)
 
@@ -228,9 +231,28 @@ def criar_app(
                 status_code=503,
                 content={"status": "degraded", "base_vetorial": "indisponivel"},
             )
-        return JSONResponse(content={"status": "ok", "base_vetorial": "ok"})
+        return JSONResponse(
+            content={
+                "status": "ok",
+                "base_vetorial": "ok",
+                "versoes": _versoes(estado["recuperador"]),
+            }
+        )
 
     return app
+
+
+def _versoes(recuperador: Any) -> dict[str, Any]:
+    """O que está em execução, nos nomes do Model Registry (issue #20)."""
+    return {
+        "versao_prompt": VERSAO_PROMPTS,
+        "versao_pipeline": VERSAO_PIPELINE,
+        "top_k": K_PADRAO,
+        "limiar_similaridade": getattr(recuperador, "threshold_padrao", None),
+        "modelo_embedding": getattr(recuperador, "modelo_embedding", None),
+        "versao_indice_rag": getattr(recuperador, "versao_indice", None),
+        "hash_indice": getattr(recuperador, "hash_indice", None),
+    }
 
 
 app = criar_app()
