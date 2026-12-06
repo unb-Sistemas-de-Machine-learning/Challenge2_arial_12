@@ -10,3 +10,8 @@ __pycache__/
 data/vectorstore/
 data/modelos/
 data/processed/
+data/candidatos/
+mlruns/
+mlartifacts/
+mlflow.db
+resultados/

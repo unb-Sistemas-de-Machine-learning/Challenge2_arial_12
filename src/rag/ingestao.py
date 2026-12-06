@@ -59,7 +59,7 @@ class Caminhos:
     raw: Path = config.DIR_RAW
     processed: Path = config.DIR_PROCESSED
     vectorstore: Path = config.DIR_VECTORSTORE
-    manifests: Path = config.DIR_MANIFESTS
+    manifests: Path | None = config.DIR_MANIFESTS
 
 
 @dataclass
@@ -164,7 +164,10 @@ def _resumo(resultado: Resultado) -> str:
         )
     if resultado.manifesto:
         linhas.append(f"hash_indice: {resultado.manifesto['hash_indice']}")
-    linhas += [f"gravado: {p.relative_to(config.RAIZ)}" for p in resultado.arquivos]
+    linhas += [
+        f"gravado: {p.relative_to(config.RAIZ) if p.is_relative_to(config.RAIZ) else p}"
+        for p in resultado.arquivos
+    ]
     return "\n".join(linhas)
 
 
@@ -186,16 +189,63 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--modelo", default=MODELO_PADRAO, choices=sorted(MODELOS))
     parser.add_argument("--catalogo", type=Path, default=config.CAMINHO_CATALOGO)
+    parser.add_argument(
+        "--saida", type=Path, help="Grava a ingestão em diretório isolado."
+    )
+    parser.add_argument(
+        "--verificar-aprovacao",
+        action="store_true",
+        help="Exige o mesmo hash do manifesto versionado antes de publicar a imagem.",
+    )
     args = parser.parse_args(argv)
+    if args.verificar_aprovacao and (args.doc or args.sem_embeddings):
+        parser.error(
+            "--verificar-aprovacao exige uma ingestão completa com embeddings."
+        )
 
     comando = "python -m src.rag.ingestao " + " ".join(argv or sys.argv[1:])
     try:
         catalogo = carregar_catalogo(args.catalogo)
+        caminhos = Caminhos()
+        if args.saida:
+            raiz = args.saida.resolve()
+            caminhos = Caminhos(
+                processed=raiz / "processed",
+                vectorstore=raiz / "vectorstore",
+                manifests=raiz / "manifests",
+            )
+        hash_aprovado = None
+        if args.verificar_aprovacao:
+            aprovado = config.DIR_MANIFESTS / f"{catalogo.versao_corpus}.json"
+            manifesto = json.loads(aprovado.read_text(encoding="utf-8"))
+            if (
+                manifesto.get("parcial")
+                or manifesto["versao_corpus"] != catalogo.versao_corpus
+            ):
+                raise ErroIntegridade("Manifesto aprovado inválido para o corpus.")
+            hash_aprovado = manifesto["hash_indice"]
+            if not isinstance(hash_aprovado, str) or len(hash_aprovado) != 64:
+                raise ErroIntegridade("Hash aprovado ausente ou inválido.")
+            # A verificação nunca sobrescreve o manifesto aprovado.
+            caminhos.manifests = None
         embedder = None if args.sem_embeddings else EmbedderFastEmbed(args.modelo)
         resultado = executar(
-            catalogo, Caminhos(), embedder, args.doc, comando=comando.strip()
+            catalogo, caminhos, embedder, args.doc, comando=comando.strip()
         )
-    except (ErroIntegridade, ErroQualidade, EstrategiaIndisponivel, KeyError) as erro:
+        if hash_aprovado is not None:
+            obtido = (resultado.manifesto or {}).get("hash_indice")
+            if obtido != hash_aprovado:
+                raise ErroIntegridade(
+                    f"Índice não aprovado para deploy: esperado {hash_aprovado}, obtido {obtido}."
+                )
+    except (
+        ErroIntegridade,
+        ErroQualidade,
+        EstrategiaIndisponivel,
+        KeyError,
+        OSError,
+        ValueError,
+    ) as erro:
         print(f"Falha na ingestão: {erro}", file=sys.stderr)
         return 1
     print(_resumo(resultado))

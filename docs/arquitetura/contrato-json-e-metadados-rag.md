@@ -514,7 +514,7 @@ Conecta a **Etapa 6 das Jornadas** (Mariana e Pedro) ao monitoramento em produç
 
 * **`avaliacao`** *(obrigatório)*: `"UTIL"` ou `"INUTIL"`.
 * **`motivo_opcional`** *(opcional)*: `"clara_e_confiavel"`, `"faltou_detalhe"`, `"nao_entendi"`, `"fonte_incompleta"`, `"outro"` ou `null`.
-* **`comentario_livre`** *(opcional, máx. 500 caracteres)*: exibido na interface com aviso explícito para **não inserir nome, CPF, telefone ou dados identificáveis**; sanitizado antes de persistência analítica.
+* **`comentario_livre`** *(opcional, máx. 500 caracteres)*: aceito por compatibilidade. O formulário de um clique não o solicita e a API descarta seu conteúdo.
 
 ### 6.2. Resposta da API (`201 Created`)
 
@@ -524,6 +524,11 @@ Conecta a **Etapa 6 das Jornadas** (Mariana e Pedro) ao monitoramento em produç
   "request_id": "2c8a4f90-1e33-4a9b-8f12-0d7c3e9a5b44"
 }
 ```
+
+A API associa o UUID v4 à versão do pipeline da resposta enquanto estiver no
+cache temporário. Repetir o mesmo voto mantém o `201` sem incrementar o contador.
+Uma resposta ausente ou expirada retorna `404 FEEDBACK_EXPIRADO`; tentar mudar
+um voto já registrado retorna `409 FEEDBACK_JA_REGISTRADO`.
 
 ---
 

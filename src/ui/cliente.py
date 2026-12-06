@@ -16,6 +16,7 @@ from src.agents.guardrails import DISCLAIMER_PADRAO
 
 VARIAVEL_URL_API = "EVIDENCIA_API_URL"
 ROTA_CONSULTAR = "/api/v1/consultar"
+ROTA_FEEDBACK = "/api/v1/feedback"
 TIMEOUT_SEGUNDOS = 90
 FORMATO_INVALIDO = "A API devolveu uma resposta em formato inválido."
 
@@ -64,9 +65,10 @@ def resposta_demonstracao(payload: dict) -> dict:
 
 def _mensagem_de_erro(resposta: requests.Response) -> str:
     try:
-        erro = resposta.json().get("erro", {})
+        corpo = resposta.json()
     except ValueError:
-        erro = {}
+        corpo = {}
+    erro = corpo.get("erro", {}) if isinstance(corpo, dict) else {}
     mensagem = erro.get("mensagem") if isinstance(erro, dict) else None
     return mensagem or f"A API respondeu com erro HTTP {resposta.status_code}."
 
@@ -105,3 +107,24 @@ def consultar(payload: dict, base_url: str | None = None) -> dict:
     if not isinstance(corpo, dict):
         raise ErroConsulta(FORMATO_INVALIDO)
     return corpo
+
+
+def enviar_feedback(
+    request_id: str, avaliacao: str, base_url: str | None = None
+) -> None:
+    """Envia apenas a avaliação e o identificador da resposta exibida."""
+    base_url = base_url or url_api()
+    if base_url is None:
+        raise ErroConsulta("A API não está conectada.")
+    try:
+        resposta = requests.post(
+            f"{base_url}{ROTA_FEEDBACK}",
+            json={"request_id": request_id, "avaliacao": avaliacao},
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise ErroConsulta(
+            "Não foi possível enviar sua avaliação. Tente novamente."
+        ) from exc
+    if resposta.status_code != 201:
+        raise ErroConsulta(_mensagem_de_erro(resposta))

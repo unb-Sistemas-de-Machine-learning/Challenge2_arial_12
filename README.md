@@ -90,6 +90,7 @@ uv run --env-file .env uvicorn src.api.app:app --port 8000
 | --- | --- | --- |
 | `POST` | `/api/v1/consultar` | Responde a consulta (Seção 5 do contrato) |
 | `POST` | `/api/v1/feedback` | Registra a avaliação Útil/Inútil (Seção 6) |
+| `GET` | `/metrics` | Expõe as métricas agregadas para o Prometheus |
 | `GET` | `/health` | `ok`, ou `degraded` (503) sem a base vetorial |
 
 Os erros seguem o envelope da Seção 7.2 do contrato. A documentação interativa
@@ -189,6 +190,14 @@ MLFLOW_TRACKING_URI=http://<servidor>:5000 uv run python -m src.eval.benchmark \
 ```
 
 Veja [MLflow: Registro Local e Passagem para a Nuvem](docs/arquitetura/mlflow-local-e-nuvem.md).
+
+## Feedback, monitoramento e reindexação
+
+O Docker Compose inclui o painel de operação do Grafana em
+`http://127.0.0.1:3000`. Depois de revisar e catalogar novos PDFs oficiais,
+gere um índice candidato com `uv run python -m src.rag.reindexar`.
+Veja [o guia de operação](docs/operacao/feedback-monitoramento-reindexacao.md)
+para configurar o acesso local, consultar os alertas e registrar o candidato.
 
 ## Verificações locais
 
