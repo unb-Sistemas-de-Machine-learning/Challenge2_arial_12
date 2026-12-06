@@ -190,6 +190,23 @@ MLFLOW_TRACKING_URI=http://<servidor>:5000 uv run python -m src.eval.benchmark \
 
 Veja [MLflow: Registro Local e Passagem para a Nuvem](docs/arquitetura/mlflow-local-e-nuvem.md).
 
+## Model Registry (MLflow)
+
+A versão em produção (prompts dos 3 agentes, configuração do LLM e dos
+embeddings, `top_k`, limiar e manifesto com o `hash_indice`) fica registrada no
+MLflow Model Registry como `evidencia-saude-multiagentes-rag`, no stage
+`Production`, ligada ao *run* do benchmark que a validou. A promoção recusa
+rodadas abaixo da meta e configurações diferentes da avaliada:
+
+```sh
+docker compose --profile mlflow up -d mlflow   # opcional: servidor persistente
+export MLFLOW_TRACKING_URI=http://localhost:5000
+uv run python -m src.registro.promocao promover
+uv run python -m src.registro.promocao verificar --api http://localhost:8000
+```
+
+Detalhes em [MLflow Model Registry: Versão em Produção](docs/operacao/model-registry.md).
+
 ## Verificações locais
 
 O GitHub Actions roda as mesmas verificações em cada pull request.
