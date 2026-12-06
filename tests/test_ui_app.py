@@ -2,10 +2,15 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import requests
+from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
 from src.agents.schemas import _CLASSIFICACAO_DO_STATUS
+from src.api.app import criar_app
 from src.ui.cliente import DISCLAIMER_PADRAO
+from tests.test_agents_estruturador_roteador import LLMFalso
+from tests.test_api_orquestrador import ROTA_MEDICAMENTOS
 
 RAIZ = Path(__file__).resolve().parents[1]
 APP = str(RAIZ / "src" / "ui" / "app.py")
@@ -80,9 +85,49 @@ def test_consulta_valida_mostra_resultado(app: AppTest) -> None:
     assert "resultado" in app.session_state
     resposta, payload = app.session_state["resultado"]
     assert resposta["classificacao_risco"] == "EVIDENCIA_INSUFICIENTE"
+    assert all(botao.label not in {"Útil", "Inútil"} for botao in app.button)
     assert payload["historico_vacinal"] == [
         {"vacina": "dtpa", "doses_tomadas": 1, "ano_ultima_dose": None}
     ]
+
+
+def test_voto_da_tela_chega_a_metrica_da_versao(
+    app: AppTest, recuperador_oficial, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EVIDENCIA_API_URL", "http://api:8000")
+    with TestClient(criar_app(recuperador_oficial, LLMFalso(ROTA_MEDICAMENTOS))) as api:
+        falhou = False
+
+        def post(url, *, json, timeout):
+            nonlocal falhou
+            rota = url.removeprefix("http://api:8000")
+            if rota.endswith("/feedback") and not falhou:
+                falhou = True
+                raise requests.Timeout()
+            teste = api.post(rota, json=json)
+            resposta = requests.Response()
+            resposta.status_code = teste.status_code
+            resposta._content = teste.content
+            return resposta
+
+        monkeypatch.setattr(requests, "post", post)
+        app.text_area(key="relato").input(
+            "Posso tomar ibuprofeno com suspeita de dengue?"
+        )
+        app.button[0].click().run()
+        resposta, _ = app.session_state["resultado"]
+        chave = f"inutil_{resposta['request_id']}"
+        app.button(key=chave).click().run()
+        assert any("Tente novamente" in erro.value for erro in app.error)
+        assert "resultado" in app.session_state
+        app.button(key=chave).click().run()
+        assert any("Obrigado" in aviso.value for aviso in app.success)
+        assert all(botao.label not in {"Útil", "Inútil"} for botao in app.button)
+        versao = resposta["metadados_execucao"]["versao_pipeline"]
+        assert (
+            f'evidencia_feedback_total{{avaliacao="INUTIL",versao_pipeline="{versao}"}} 1.0'
+            in api.get("/metrics").text
+        )
 
 
 def test_gestante_mostra_campo_de_semanas(app: AppTest) -> None:

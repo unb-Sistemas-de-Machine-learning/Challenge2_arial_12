@@ -1,0 +1,40 @@
+rule_files:
+  - alertas.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'evidencia_feedback_total{avaliacao="INUTIL",versao_pipeline="v1"}'
+        values: "0+1x40"
+      - series: 'evidencia_feedback_total{avaliacao="UTIL",versao_pipeline="v1"}'
+        values: "0+1x40"
+      - series: 'evidencia_consultas_total{resultado="abstencao",rota="evidencia_insuficiente"}'
+        values: "0+1x40"
+      - series: 'evidencia_consultas_total{resultado="respondida",rota="triagem_vacinal"}'
+        values: "0+3x40"
+      - series: 'evidencia_consultas_total{resultado="fora_de_escopo",rota="fora_de_escopo"}'
+        values: "0+50x40"
+    alert_rule_test:
+      - eval_time: 36m
+        alertname: FeedbackNegativoElevado
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: "30% ou mais dos votos em 30 minutos foram Inútil."
+      - eval_time: 36m
+        alertname: AbstencaoRAGElevada
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations:
+              summary: "20% ou mais das consultas no escopo abstiveram-se em 30 minutos."
+  - interval: 1m
+    input_series:
+      - series: 'evidencia_feedback_total{avaliacao="INUTIL",versao_pipeline="v1"}'
+        values: "0 1 1x40"
+      - series: 'evidencia_consultas_total{resultado="abstencao",rota="evidencia_insuficiente"}'
+        values: "0 1 1x40"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: FeedbackNegativoElevado
+      - eval_time: 15m
+        alertname: AbstencaoRAGElevada
