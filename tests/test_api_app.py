@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from src.agents.prompts import VERSAO_PROMPTS
 from src.agents.schemas import SaidaConsulta
 from src.api import app as modulo_app
 from src.api.app import criar_app
@@ -102,6 +103,19 @@ def test_health_ok_com_base_vetorial(recuperador_oficial) -> None:
 
     assert resposta.status_code == 200
     assert resposta.json()["status"] == "ok"
+
+
+def test_health_informa_as_versoes_em_execucao(recuperador_oficial) -> None:
+    recuperador_oficial.versao_indice = "corpus-v1.0.0"
+    recuperador_oficial.hash_indice = "b6a9f440"
+    with _cliente(recuperador_oficial, LLMFalso()) as api:
+        versoes = api.get("/health").json()["versoes"]
+
+    # Mesmos nomes das tags da versão Production no Model Registry (#20).
+    assert versoes["versao_prompt"] == VERSAO_PROMPTS
+    assert versoes["top_k"] == 5
+    assert versoes["versao_indice_rag"] == "corpus-v1.0.0"
+    assert versoes["hash_indice"] == "b6a9f440"
 
 
 def test_feedback_registrado(
