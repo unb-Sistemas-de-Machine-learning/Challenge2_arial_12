@@ -204,9 +204,32 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
-          "noValue": "Sem dados"
+          "noValue": "Sem dados",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 30 }
+            ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byFrameRefID", "options": "A" },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "color": "red", "value": null },
+                    { "color": "green", "value": 70 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {

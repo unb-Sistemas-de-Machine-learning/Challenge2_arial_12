@@ -112,8 +112,10 @@ Por padrão, a rodada é a oficial (`docs/avaliacao/benchmark/resultados.json`);
 
 ```sh
 MLFLOW_TRACKING_URI=http://localhost:5000 uv run python -m src.registro.promocao verificar \
-  --api http://<ip-da-vm>:8000
+  --api http://localhost:8000
 ```
+
+Na VM, a API escuta só em `127.0.0.1:8000`. A partir do seu computador, inclua a porta no túnel (`-L 8000:localhost:8000`) para usar `--api http://localhost:8000`.
 
 O comando compara a versão com alias `production`:
 
@@ -121,6 +123,28 @@ O comando compara a versão com alias `production`:
 * com o que a **API em execução** informa em `GET /health`, no campo `versoes` (`versao_prompt`, `versao_pipeline`, `top_k`, `limiar_similaridade`, `modelo_embedding`, `versao_indice_rag` e `hash_indice`).
 
 Ele termina com código `0` e `Produção confere com a versão registrada.`, ou com código `1` e a lista de divergências (ex.: `API: hash_indice`).
+
+### 4.4. Promoção feita na VM (06/12/2026)
+
+A versão em produção foi promovida e verificada **dentro da própria VM**, com a imagem e o `.env` da API publicada. Assim, a configuração auditada é exatamente a de produção, sem depender do ambiente de um notebook:
+
+```sh
+cd /home/azureuser/evidencia-saude
+sudo docker compose --profile mlflow up -d --wait --no-deps mlflow
+IP=$(sudo docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' evidencia-saude-mlflow-1)
+sudo docker compose run --rm --no-deps -T -e MLFLOW_TRACKING_URI=http://$IP:5000 api \
+  python -m src.registro.promocao promover
+sudo docker compose run --rm --no-deps -T -e MLFLOW_TRACKING_URI=http://$IP:5000 api \
+  python -m src.registro.promocao verificar --api http://api:8000
+```
+
+Resultado:
+
+* `evidencia-saude-multiagentes-rag` **v1** em `Production` (alias `production`), com `hash_pacote` `098258cdcfa8`;
+* a versão está ligada ao *run* `multiagentes_rag` da rodada `benchmark-golden-v3.0.0-20261204-064305`, importada de `resultados.json`;
+* o `verificar` respondeu `Produção confere com a versão registrada.`
+
+**Por que o IP do container.** O MLflow 3 recusa pedidos com o nome do serviço (`http://mlflow:5000`) e responde `403 Invalid Host header`. É a proteção dele contra *DNS rebinding*, que só aceita `localhost` e IPs. A correção definitiva é acrescentar `--allowed-hosts` ao comando do serviço `mlflow` no `docker-compose.yml`. A tag `git_commit_registro` fica `desconhecido` porque a imagem não tem o Git; o commit publicado está no arquivo `REVISION` da VM.
 
 ---
 

@@ -1,0 +1,259 @@
+{
+  "request_id": "0184f5fc-f3fe-4dbc-8ddd-ce4aed7db757",
+  "timestamp_resposta": "2026-12-06T23:48:07Z",
+  "rota_acionada": "triagem_vacinal",
+  "agentes_executados": [
+    "agente_estruturador_roteador",
+    "agente_triagem_vacinal"
+  ],
+  "classificacao_risco": "CONTRAINDICADA",
+  "resumo_decisao": "hepatite_b: O número de doses informado atende ao esquema de rotina. [EV-01]",
+  "detalhamento_vacinal": {
+    "vacinas_em_dia": [
+      "hepatite_b"
+    ],
+    "vacinas_pendentes": [
+      {
+        "vacina": "dupla_adulto_dt",
+        "status": "INDICADA",
+        "justificativa": "Confira o cartão com o pré-natal. Se o esquema estiver incompleto, a equipe verifica como completá-lo com dT e dTpa.",
+        "evidencia_ids": [
+          "EV-01",
+          "EV-02",
+          "EV-03"
+        ]
+      },
+      {
+        "vacina": "dtpa",
+        "status": "INDICADA",
+        "justificativa": "O calendário indica uma dose a partir da 20ª semana em cada gestação. Confira se a dose desta gestação já foi registrada.",
+        "evidencia_ids": [
+          "EV-03",
+          "EV-02"
+        ]
+      },
+      {
+        "vacina": "influenza",
+        "status": "INDICADA",
+        "justificativa": "O calendário prevê atualização na temporada para o seu perfil, se ainda não houver dose registrada nesta temporada.",
+        "evidencia_ids": [
+          "EV-04",
+          "EV-05"
+        ]
+      },
+      {
+        "vacina": "covid_19",
+        "status": "INDICADA",
+        "justificativa": "O calendário indica uma dose a cada gestação, se ainda não foi tomada e respeitado o intervalo de seis meses da última dose.",
+        "evidencia_ids": [
+          "EV-06"
+        ]
+      },
+      {
+        "vacina": "febre_amarela",
+        "status": "CONTRAINDICADA",
+        "justificativa": "A vacina de febre amarela está contraindicada como regra geral na gestação. Em área com circulação confirmada do vírus, se não for possível adiar, a equipe de saúde deve avaliar o risco-benefício.",
+        "evidencia_ids": [
+          "EV-07",
+          "EV-08",
+          "EV-09",
+          "EV-10"
+        ]
+      },
+      {
+        "vacina": "dengue",
+        "status": "CONTRAINDICADA",
+        "justificativa": "A vacina da dengue está contraindicada durante a gestação.",
+        "evidencia_ids": [
+          "EV-11",
+          "EV-12"
+        ]
+      }
+    ]
+  },
+  "detalhamento_clinico_medicamentoso": null,
+  "evidencias_oficiais": [
+    {
+      "evidencia_id": "EV-01",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p02-c03",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "Atualização do Cartão de Vacinas A vacinação da gestante deve ocorrer na AGENDA OPORTUNA ou, não sendo possível, vacinar o mais breve, de modo a alcançar melhor benefício de proteção para o bebê contra doenças com potencial de gravidade que acometem o lactente.\nGestante Recomenda-se analisar o Cartão de Vacinas na primeira consulta pré-natal, já iniciando sua atualização em caso de atraso de esquema e agendando as demais vacinas importantes na gestação. Recomendações para atualização da situação vacinal contra difteria, tétano e coqueluche:\n• Se histórico vacinal sem esquema básico completo (menos de 3 doses de vacina contendo componentes toxoide diftérico e tetânico): o Sem histórico vacinal, administrar 3 doses de vacinas contendo toxoide diftérico e tetânico, observando o intervalo recomendado de 60 dias entre as doses (em situações excepcionais*, mínimo de 30 dias), sendo:\n• 2 doses de dT;\n• 1 dose de dTpa, a partir da 20ª semana de gestação.",
+      "score_similaridade": 0.867976
+    },
+    {
+      "evidencia_id": "EV-02",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p03-c01",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "Caso a gestante chegue ao serviço a partir da 20ª semana, recomenda-se administrar dTpa, completando, em sequência, o esquema com 1 dose da vacina dT ainda durante a gestação. Não sendo possível, agendar para o puerpério até\n45 dias. o Com histórico de 2 doses de vacina contendo toxoide diftérico e tetânico, administrar 1 dose de dTpa, a partir da 20ª semana de gestação, observando intervalo de 60 dias entre as doses (em situações excepcionais*, mínimo de 30 dias).\nRecomenda-se vacinar durante o período gestacional. Não atrasar esta dose vacinal. No entanto, não sendo possível, agendar para o puerpério até 45 dias.\n• Se histórico vacinal com esquema básico completo (pelo menos de 3 doses de vacina contendo componentes toxoide diftérico e tetânico): Administrar 1 dose de dTpa a partir da 20ª semana de gestação, a cada gravidez, durante o período gestacional. Caso não seja possível, agendar para o pós-parto até 45 dias.",
+      "score_similaridade": 0.878995
+    },
+    {
+      "evidencia_id": "EV-03",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p02-c04",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "Caso a gestante chegue ao serviço a partir da 20ª semana, recomenda-se AGENDA OPORTUNA Gestante: 1 dose da vacina dTpa a partir da 20ª semana de gestação, em cada gravidez, considerando o intervalo recomendado entre doses de vacinas contendo toxoide diftérico e tetânico.\nProfissional de saúde, parteira tradicional e estagiário: 1 dose de dTpa, considerando o intervalo recomendado entre doses de vacinas contendo toxoide diftérico e tetânico. A dTpa também deve ser usada para os reforços periódicos neste grupo. administrar a dTpa como a 1ª dose, completando, em sequência, o esquema com a vacina dT durante a gestação. Não sendo possível, agendar para o puerpério até 45 dias. o Com histórico de 1 dose de vacina contendo toxoide diftérico e tetânico, administrar 2 doses de dT, observando intervalo de 60 dias entre as doses (em situações excepcionais*, mínimo de 30 dias), sendo:\n• 1 dose de dT;\n• 1 dose de dTpa, a partir da 20ª semana de gestação.",
+      "score_similaridade": 0.885117
+    },
+    {
+      "evidencia_id": "EV-04",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p25-c02",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante",
+        "idoso"
+      ],
+      "trecho_literal": "• Criança a partir de 6 meses, até 5 anos, 11 meses e 29 dias de idade;\n• Gestante;\n• Idoso a partir de 60 anos de idade Verificar outras indicações no item Recomendação de vacinação para grupos especiais.",
+      "score_similaridade": 0.869376
+    },
+    {
+      "evidencia_id": "EV-05",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p26-c01",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto"
+      ],
+      "trecho_literal": "Atualização do Cartão de Vacinas Pessoas com recomendação para vacinação influenza na rotina que não receberam as suas doses, recomenda-se atualizar seus esquemas vacinais ainda durante a temporada para fins de maior proteção durante a sazonalidade viral. A vacina está disponível durante todo o ano nas salas de vacina da rede pública e, de modo especial e oportuno, na temporada de gripe.",
+      "score_similaridade": 0.86672
+    },
+    {
+      "evidencia_id": "EV-06",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p28-c04",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante",
+        "imunossuprimido"
+      ],
+      "trecho_literal": "Pessoa imunocomprometida: administrar 1 dose a cada 6 meses, respeitando intervalo mínimo de 6 meses desde a última dose da vacina covid-19.\nPessoa com comorbidade: administrar 1 dose anual, respeitando intervalo mínimo de 6 meses desde a última dose da vacina covid-19.\nGestante: administrar 1 dose durante cada gestação, em qualquer idade gestacional, desde que tenha transcorrido intervalo mínimo de 6 meses da última dose da vacina covid-19.\nObs.: As doses periódicas devem ser mantidas enquanto o indivíduo permanecer pertencente a um grupo para o qual essa estratégia esteja recomendada pelo Programa Nacional de Imunizações (PNI).\nProduto disponível: Vacina covid-19-RNAm, Pfizer (Comirnaty®), para a faixa etária a partir de 6 meses de idade, frasco-ampola tampa de cor amarela (3 doses/frasco).\n• 6 meses a 4 anos, 11 meses e 29 dias de idade: dose de 0,2 mL (frasco-ampola tampa cor vinho/diluir);",
+      "score_similaridade": 0.887104
+    },
+    {
+      "evidencia_id": "EV-07",
+      "chunk_id": "ms-nt-27-2025-contraindicacoes-p04-c03",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Nota Técnica Conjunta nº 27/2025-DEDT/DPNI/SVSA (febre amarela: alerta aos viajantes)",
+      "categoria": "nota_tecnica",
+      "secao": "contraindicacoes",
+      "publico_alvo": [
+        "geral",
+        "gestante",
+        "lactante",
+        "imunossuprimido"
+      ],
+      "trecho_literal": "A vacinação contra a febre amarela é uma medida eficaz de saúde pública para prevenir a doença, oferecendo segurança comprovada pela experiência acumulada ao longo dos anos. No entanto, é importante ressaltar as principais contraindicações à vacinação, como alergias graves a componentes da vacina, histórico de reação alérgica severa a dose anterior, gestantes, lactantes e imunossuprimidos. Para informações adicionais sobre as contraindicações e precauções para vacinação, consultar o Manual dos Centros de Referência para Imunobiológicos Especiais (CRIE), 6ª edição, 2023, disponível online.",
+      "score_similaridade": 0.886417
+    },
+    {
+      "evidencia_id": "EV-08",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p31-c02",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "Com histórico vacinal anterior • Se 1 dose a partir dos 5 anos: Considerar vacinado; • Se 1 dose antes dos 5 anos: Administrar 1 dose; • Se 2 doses antes dos 5 anos: Considerar vacinado; • Em caso de histórico de dose fracionada: seguir recomendação acima1.\nPerfil Histórico Vacinal Recomendação Gestante (exceção) Sem esquema vacinal completo, na impossibilidade de adiamento e conforme histórico vacinal A vacinação contra a febre amarela para gestante somente se considera na impossibilidade de adiamento, em caso de residente ou viajante para área com circulação confirmada do vírus*** e mediante avaliação do serviço de saúde sobre o risco-benefício da vacinação.\nNesse contexto, recomenda-se a administração de 1 dose da vacina para gestantes sem comprovação vacinal, para aquelas que receberam apenas 1 dose antes dos cinco anos de idade e para aquelas vacinadas exclusivamente com dose fracionada durante a estratégia adotada em 2018.",
+      "score_similaridade": 0.87551
+    },
+    {
+      "evidencia_id": "EV-09",
+      "chunk_id": "ms-calendario-2026-advertencias-e-precaucoes-p32-c05",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "advertencias_e_precaucoes",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "• Gestantes e crianças entre 6 e 8 meses e 29 dias de idade, diante das mesmas condições acima referidas, residentes ou que irão se deslocar para área com circulação confirmada do vírus***, recomenda-se a vacinação em caso de impossibilidade de adiamento, mediante avaliação da situação vacinal (gestantes) e do risco-benefício (gestantes e crianças). Considerar outras medidas de prevenção e cuidado, não menos importantes, que devem ser utilizadas sempre, principalmente quando a vacina não pode ser recomendada (Quadro 2).\n• Pacientes com histórico de hipersensibilidade ao ovo de galinha ou gelatina, vacinar somente após avaliação médica e, nestes casos, a vacinação deve ser feita com cautela, preferencialmente, em ambiente hospitalar;\n• Pacientes HIV positivo somente deverão ser vacinados mediante avaliação médica sobre carga viral, CD4 e se assintomático;\n• Transplantados de medula óssea devem ser avaliados segundo risco epidemiológico, após prazo mínimo de 24 meses;",
+      "score_similaridade": 0.870762
+    },
+    {
+      "evidencia_id": "EV-10",
+      "chunk_id": "ms-calendario-2026-esquema-vacinal-p30-c01",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "esquema_vacinal",
+      "publico_alvo": [
+        "adulto",
+        "gestante"
+      ],
+      "trecho_literal": "• População a partir de 9 meses até 59 anos, 11 meses e 29 dias de idade.\n• Em caso excepcional, nos locais onde há circulação confirmada do vírus*** e caso não seja possível o afastamento da área de risco, a vacina pode ser administrada em criança entre 6 e 8 meses de idade, gestante e indivíduo com idade igual ou superior a 60 anos, mediante avaliação do risco-benefício pela equipe de saúde local, conforme orientações da Nota Técnica Conjunta nº 27/2025 - DEDT/DPNI/SVSA.",
+      "score_similaridade": 0.865701
+    },
+    {
+      "evidencia_id": "EV-11",
+      "chunk_id": "anvisa-bula-qdenga-gravidez-e-lactacao-p04-c01",
+      "orgao_emissor": "ANVISA",
+      "titulo_documento": "Bula do paciente - Qdenga (vacina dengue 1, 2, 3 e 4 atenuada)",
+      "categoria": "bula_vacina",
+      "secao": "gravidez_e_lactacao",
+      "publico_alvo": [
+        "geral",
+        "gestante",
+        "lactante"
+      ],
+      "trecho_literal": "Não use QDENGA se você estiver grávida ou amamentando. Se você: • estiver em idade fértil, precauções necessárias deverão ser tomadas para evitar a gravidez durante um mês após a vacinação com QDENGA; • achar que pode estar grávida ou estiver planejando ter um bebê, peça orientação ao seu médico, antes de usar QDENGA.\nEste medicamento não deve ser utilizado por mulheres grávidas.",
+      "score_similaridade": 0.87297
+    },
+    {
+      "evidencia_id": "EV-12",
+      "chunk_id": "ms-calendario-2026-contraindicacoes-p53-c02",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Instrução Normativa do Calendário Nacional de Vacinação 2026",
+      "categoria": "calendario_vacinal",
+      "secao": "contraindicacoes",
+      "publico_alvo": [
+        "adulto",
+        "gestante",
+        "lactante",
+        "imunossuprimido"
+      ],
+      "trecho_literal": "• Hipersensibilidade à substância ativa ou a qualquer excipiente do produto ou, ainda, a uma dose anterior de vacina dengue (atenuada).\n• Indivíduos com imunodeficiência congênita ou adquirida, incluindo aqueles recebendo terapias imunossupressoras, tais como quimioterapia ou altas doses de corticosteroides sistêmicos dentro de quatro semanas anteriores à vacinação, assim como ocorre com outras vacinas vivas atenuadas.\n• Indivíduos com infecção por HIV sintomática ou infecção por HIV assintomática, quando acompanhada por evidência de função imunológica comprometida.\n• Mulheres grávidas ou em período de amamentação (lactantes). Em situação de vacinação inadvertida em mulher que esteja amamentando crianças com até 6 meses, o aleitamento materno deve ser suspenso por 15 dias, com acompanhamento do serviço de banco de leite de referência. (Informe Técnico-Operacional - Estratégia de Vacinação contra a Dengue 2024.pdf)",
+      "score_similaridade": 0.854926
+    }
+  ],
+  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não substitui avaliação por médico, farmacêutico ou unidade básica de saúde (UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
+  "metadados_execucao": {
+    "versao_pipeline": "v0.1.0",
+    "versao_prompt": "prompts-v1.0.0",
+    "versao_indice_rag": "corpus-v1.0.0",
+    "modelo_llm": "openai/gpt-oss-20b",
+    "latencia_ms": 4355
+  }
+}
