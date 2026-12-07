@@ -1,0 +1,134 @@
+name: Monitor de fontes oficiais
+
+on:
+  schedule:
+    - cron: "0 9 * * 1" # segundas, 06h em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coleta-fontes
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    name: Conferir PDFs oficiais na origem
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      RAMO: coleta/fontes-oficiais
+    steps:
+      # Mantém as credenciais (ao contrário do ci.yml): o job dá push no ramo do PR.
+      - name: Obter código do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.9"
+
+      - name: Instalar Python e dependências
+        run: |
+          uv python install
+          uv sync --locked
+
+      - name: Baixar fontes e comparar sha256
+        id: coleta
+        run: |
+          uv run --no-sync python -m src.rag.coleta --saida "$RUNNER_TEMP/coleta" --aplicar \
+            | tee "$RUNNER_TEMP/saida.txt"
+          grep '^alteradas=' "$RUNNER_TEMP/saida.txt" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/coleta/coleta.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Rodar o quality gate da ingestão com os PDFs novos
+        id: gate
+        if: steps.coleta.outputs.alteradas != '0'
+        continue-on-error: true
+        run: uv run --no-sync python -m src.rag.ingestao --sem-embeddings --saida "$RUNNER_TEMP/gate"
+
+      # Um PR só, sempre atualizado: o ramo fixo evita um PR novo por semana
+      # enquanto o anterior não é revisado. O merge não publica nada: sem o
+      # manifesto aprovado da nova versao_corpus, o build do deploy falha.
+      - name: Abrir ou atualizar o PR de revisão
+        if: steps.coleta.outputs.alteradas != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE: ${{ steps.gate.outcome }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$RAMO"
+          git add data/raw data/catalogo_fontes.toml
+          git commit -m "data: atualiza fontes oficiais alteradas na origem"
+          git push --force origin "$RAMO"
+          {
+            echo "O monitor encontrou PDFs oficiais diferentes do catálogo."
+            echo
+            cat "$RUNNER_TEMP/coleta/coleta.md"
+            echo
+            echo "Quality gate da ingestão (\`--sem-embeddings\`): **$GATE**"
+            echo
+            echo "## Antes do merge"
+            echo
+            echo "- [ ] Conferir o que mudou no documento e atualizar a vigência no catálogo."
+            echo "- [ ] Revisar \`paginas\`, \`regras_secao\` e \`regras_entidade\` da fonte."
+            echo "- [ ] Subir \`versao_corpus\` no catálogo."
+            echo "- [ ] Conferir se os trechos fixados em \`src/agents/fontes_*.py\` mudaram de id ou de texto."
+            echo "- [ ] Rodar \`uv run python -m src.rag.reindexar\` e comparar recall@k, MRR e margem do limiar com o índice atual no MLflow."
+            echo "- [ ] Rodar o benchmark e aprovar o candidato (docs/operacao/model-registry.md)."
+            echo "- [ ] Versionar o manifesto aprovado em \`data/manifests/\`."
+          } > "$RUNNER_TEMP/corpo.md"
+          if [ "$(gh pr view "$RAMO" --json state -q .state 2>/dev/null)" = "OPEN" ]; then
+            gh pr edit "$RAMO" --body-file "$RUNNER_TEMP/corpo.md"
+          else
+            gh pr create --draft --base main --head "$RAMO" \
+              --title "data: fontes oficiais alteradas na origem" \
+              --body-file "$RUNNER_TEMP/corpo.md"
+          fi
+
+      - name: Falhar se alguma fonte não pôde ser conferida
+        run: jq -e 'all(.[]; .estado != "erro")' "$RUNNER_TEMP/coleta/coleta.json"
+
+  descoberta:
+    name: Procurar publicações novas no escopo
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Obter código do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.9"
+
+      - name: Instalar Python e dependências
+        run: |
+          uv python install
+          uv sync --locked
+
+      # 8 dias cobrem a semana com um dia de folga, sem estado para guardar.
+      - name: Ler as listagens do gov.br
+        id: descoberta
+        run: |
+          uv run --no-sync python -m src.rag.descoberta --dias 8 --saida "$RUNNER_TEMP/descoberta.md" \
+            | tee "$RUNNER_TEMP/saida.txt"
+          grep '^encontradas=' "$RUNNER_TEMP/saida.txt" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/descoberta.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Abrir issue de curadoria
+        if: steps.descoberta.outputs.encontradas != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Curadoria: publicações do MS no escopo ($(date -u +%F))" \
+            --body-file "$RUNNER_TEMP/descoberta.md"
