@@ -16,6 +16,10 @@ _MANIFESTO = {
     "modelo_embedding": {"nome": "intfloat/multilingual-e5-large"},
     "parametros_chunking": {},
 }
+_RESUMO = {
+    "metricas": {"hit@5": {"media": 0.9, "ic95": [0.8, 1.0]}},
+    "limiar": {"margem": 0.004},
+}
 
 
 @pytest.fixture
@@ -28,8 +32,21 @@ def candidato(tmp_path, monkeypatch):
         )
         (diretorio / "indice.db").write_bytes(b"snapshot de teste")
 
+    def avaliar(_, saida):
+        saida.write_text(json.dumps(_RESUMO), encoding="utf-8")
+
     monkeypatch.setattr(reindexar, "_gerar_indice", gerar)
+    monkeypatch.setattr(reindexar, "_avaliar_recuperacao", avaliar)
     return tmp_path / "candidatos", f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}"
+
+
+def test_registra_metricas_de_recuperacao_no_run_do_candidato(candidato):
+    destino, uri = candidato
+    registro = reindexar.reindexar(config.CAMINHO_CATALOGO, destino, uri)
+    run = MlflowClient(tracking_uri=uri).get_run(registro["run_id"])
+    assert run.data.metrics["hit_at_5"] == 0.9
+    assert run.data.metrics["margem_limiar"] == 0.004
+    assert (destino / _HASH / "recuperacao.json").is_file()
 
 
 def test_registra_candidato_e_reutiliza_versao_no_mlflow(candidato):

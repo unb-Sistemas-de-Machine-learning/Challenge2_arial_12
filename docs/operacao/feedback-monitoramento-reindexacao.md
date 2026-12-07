@@ -36,6 +36,38 @@ denominador e 5 minutos de condição contínua. Os limiares são 30% de avalia�
 *Inútil* e 20% de abstinência no escopo. Use o alerta para investigar a recuperação
 e os resultados antes de decidir se uma atualização documental é necessária.
 
+## Detecção automática de fontes
+
+O workflow `Monitor de fontes oficiais` (`.github/workflows/coleta-fontes.yml`)
+roda toda segunda-feira às 06h de Brasília e também pode ser disparado à mão
+em *Actions*. Ele não altera o índice nem o serving. Tem dois jobs:
+
+* **Coleta** (`src/rag/coleta.py`): baixa os PDFs do Ministério da Saúde pela
+  `url_referencia` do catálogo e compara o SHA-256. As bulas da Anvisa ficam
+  como `manual`, porque o Bulário não permite download automatizado confiável.
+  Se algum PDF mudou, o job troca o arquivo em `data/raw/`, atualiza `sha256` e
+  `data_coleta` no catálogo, roda o *quality gate* da ingestão e abre (ou
+  atualiza) um PR em rascunho no ramo `coleta/fontes-oficiais`, com o
+  checklist de revisão. O job fica vermelho se alguma fonte não pôde ser
+  conferida, por exemplo quando o gov.br devolve `403`.
+* **Descoberta** (`src/rag/descoberta.py`): lê as listagens de notas técnicas e
+  de guias do gov.br, filtra título e descrição por termos das jornadas e abre
+  uma issue de curadoria com o que foi publicado nos últimos 8 dias e não está
+  no catálogo. Documento novo só entra no corpus com páginas, regras de seção
+  e casos no golden dataset.
+
+Os dois comandos também rodam localmente, sem alterar nada por padrão:
+
+```sh
+uv run python -m src.rag.coleta --saida /tmp/coleta
+uv run python -m src.rag.descoberta --dias 365
+```
+
+Para o workflow abrir o PR, um administrador precisa marcar *Settings →
+Actions → General → Allow GitHub Actions to create and approve pull requests*.
+Um PR aberto pelo `GITHUB_TOKEN` não dispara o `ci.yml`; o CI roda no
+primeiro push da equipe no ramo.
+
 ## Gerar e registrar um índice candidato
 
 1. Revise os PDFs oficiais, coloque-os em `data/raw/` e atualize
@@ -55,7 +87,10 @@ e os resultados antes de decidir se uma atualização documental é necessária.
    configuração, o catálogo e o snapshot do índice. A versão sai com validação
    pendente, e o pacote local fica em `data/candidatos/<hash_indice>/`. Rodar de
    novo para o mesmo hash reaproveita a versão. Uma falha de registro preserva
-   o pacote local para nova tentativa.
+   o pacote local para nova tentativa. O *run* do candidato também traz as
+   métricas da [avaliação da recuperação](/avaliacao/recuperacao.md)
+   (`hit_at_k`, `recall_at_k`, `mrr` e `margem_limiar`). Compare-as com as do
+   índice em produção antes de aprovar.
 4. Encaminhe o candidato para benchmark e aprovação conforme a #20. Após a
    aprovação, versione o manifesto correspondente em `data/manifests/`. O build
    compara a versão e o hash do índice gerado com esse manifesto antes de

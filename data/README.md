@@ -15,3 +15,8 @@ Os PDFs ficam versionados porque o Bulário Eletrônico da Anvisa não permite
 download automatizado confiável. Sem os arquivos originais, o índice vetorial
 não pode ser reproduzido. O pipeline confere o sha256 de cada PDF com o valor
 registrado no catálogo antes de processá-lo.
+
+Toda semana, `src/rag/coleta.py` baixa as fontes do Ministério da Saúde e
+compara o sha256 com o catálogo, e `src/rag/descoberta.py` procura publicações
+novas no escopo. As bulas da Anvisa continuam conferidas à mão. Veja
+[Feedback, monitoramento e reindexação](../docs/operacao/feedback-monitoramento-reindexacao.md).

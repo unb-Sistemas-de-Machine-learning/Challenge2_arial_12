@@ -18,6 +18,7 @@ from mlflow.tracking import MlflowClient
 from src.agents.guardrails import VERSAO_PIPELINE
 from src.agents.prompts import VERSAO_PROMPTS
 from src.eval.rastreamento import uri_padrao
+from src.eval.recuperacao import metricas_planas
 from src.rag import config
 from src.rag.catalogo import ErroIntegridade, carregar_catalogo, verificar_integridade
 from src.rag.manifesto import NOME_ARQUIVO
@@ -43,8 +44,27 @@ def _gerar_indice(catalogo: Path, saida: Path) -> None:
     )
 
 
+def _avaliar_recuperacao(vectorstore: Path, saida: Path) -> None:
+    # Em subprocesso, como a ingestão, para o Chroma fechar antes de mover o índice.
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "src.eval.recuperacao",
+            "--vectorstore",
+            str(vectorstore),
+            "--saida",
+            str(saida),
+        ],
+        check=True,
+    )
+
+
 def _registrar(
-    candidato: Path, manifesto: dict[str, Any], tracking_uri: str
+    candidato: Path,
+    manifesto: dict[str, Any],
+    tracking_uri: str,
+    metricas: dict[str, float],
 ) -> dict[str, str]:
     if tracking_uri.startswith("sqlite:///"):
         Path(tracking_uri.removeprefix("sqlite:///")).parent.mkdir(
@@ -80,6 +100,8 @@ def _registrar(
     )
     run_id = run.info.run_id
     try:
+        for nome, valor in metricas.items():
+            client.log_metric(run_id, nome, valor)
         client.log_artifacts(run_id, str(candidato), "candidato")
         versao = client.create_model_version(
             MODELO_REGISTRADO,
@@ -117,6 +139,7 @@ def reindexar(catalogo: Path, destino: Path, tracking_uri: str) -> dict[str, str
         if not candidato.exists():
             pacote = trabalho / "pacote"
             pacote.mkdir()
+            _avaliar_recuperacao(indice, pacote / "recuperacao.json")
             indice.rename(pacote / "vectorstore")
             shutil.copyfile(
                 pacote / "vectorstore" / NOME_ARQUIVO, pacote / NOME_ARQUIVO
@@ -145,7 +168,13 @@ def reindexar(catalogo: Path, destino: Path, tracking_uri: str) -> dict[str, str
                 # Outra execução já gravou atomicamente este mesmo pacote.
                 if not (candidato / NOME_ARQUIVO).is_file():
                     raise
-        registro = _registrar(candidato, manifesto, tracking_uri)
+        avaliacao = candidato / "recuperacao.json"
+        metricas = (
+            metricas_planas(json.loads(avaliacao.read_text(encoding="utf-8")))
+            if avaliacao.is_file()
+            else {}
+        )
+        registro = _registrar(candidato, manifesto, tracking_uri, metricas)
     return {"hash_indice": hash_indice, "diretorio": str(candidato), **registro}
 
 

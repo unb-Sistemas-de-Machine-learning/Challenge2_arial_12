@@ -53,7 +53,8 @@ O catálogo registra, para cada documento, a URL oficial, o sha256 do PDF, o pú
 ## 3. Coleta e verificação de vigência
 
 * **Origem:** portal `gov.br/saude` (Ministério da Saúde) e Bulário Eletrônico da Anvisa (`consultas.anvisa.gov.br/#/bulario/`). Nenhum documento veio de terceiros, agregadores ou sites de fabricantes.
-* **Coleta manual:** os dois portais bloqueiam download automatizado (o `gov.br` responde `403` a scripts e o Bulário exige verificação do Cloudflare). Os PDFs foram baixados manualmente em 25/11/2026 e versionados em `data/raw/`, exatamente como publicados.
+* **Coleta:** os PDFs foram baixados manualmente em 25/11/2026 e versionados em `data/raw/`, exatamente como publicados. Na época, o `gov.br` respondia `403` a scripts, e o Bulário da Anvisa exige verificação do Cloudflare.
+* **Monitoramento das fontes:** desde 07/12/2026, o `gov.br` serve os 6 PDFs do Ministério da Saúde a scripts (resposta `200` de uma máquina local; o acesso a partir dos servidores do GitHub Actions ainda não foi confirmado). Um workflow semanal compara o sha256 desses PDFs com o catálogo e procura publicações novas no escopo; qualquer mudança vira PR ou issue para revisão humana, e nada entra no índice sem reindexação e benchmark. As 5 bulas da Anvisa continuam conferidas à mão. Ver [Feedback, monitoramento e reindexação](/operacao/feedback-monitoramento-reindexacao.md).
 * **Critério de vigência:**
   * **Protocolos e calendário:** edição mais recente publicada no portal do MS na data da coleta.
   * **Notas técnicas:** nota mais recente sobre o tema, sem nota posterior conhecida que a revogue.
