@@ -3,6 +3,48 @@
 > **Para o Claude:** sub-skill obrigatória: use `superpowers:executing-plans` para
 > implementar este plano tarefa por tarefa.
 
+## Status da execução (07/12/2026)
+
+| Parte | Tarefas | Situação |
+| --- | --- | --- |
+| A: avaliação da recuperação | 1 a 5 | Feita. Linha de base em `docs/avaliacao/recuperacao.md`. |
+| B: monitor de fontes e descoberta | 6 a 11 | Feita. O workflow só pode rodar depois do merge na `main`. |
+| C: lacuna da gripe | 12 e 13 | Pendente. Depende do revisor clínico (R3). |
+
+**O código em `src/` e `tests/` é a referência.** Os trechos de código abaixo são
+a versão original do plano e ficaram como registro. Diferenças em relação a eles:
+
+- **Paginação da descoberta (tarefa 11):** as listagens não têm tamanho fixo de
+  página (15 itens nos guias, 30 nas notas técnicas). Com `POR_PAGINA = 30`, a
+  descoberta parava na primeira página de guias e não achava o guia da vacina
+  dengue do Butantan. A implementação segue o link `b_start:int=<início + itens
+  lidos>` que o próprio HTML oferece.
+- **Duplicatas na descoberta:** a mesma nota aparece na listagem geral (PDF) e
+  na do PNI (página). `candidatas` deduplica pelo título normalizado, e um
+  título já no catálogo também esconde a cópia da outra listagem. O primeiro
+  levantamento de 365 dias caiu de 74 para 41 itens.
+- **Termo "gravid":** casava com "gravidade". Foi trocado por "gravidez" e
+  "gravida".
+- **Permissões do workflow:** o padrão é `contents: read`; a escrita fica só no
+  job que precisa dela (`coleta`: conteúdo e PR; `descoberta`: issues).
+- **Checklist do PR da coleta:** ganhou um item para conferir se os trechos
+  fixados em `src/agents/fontes_*.py` mudaram de id ou de texto.
+
+**Resultados que mudam o contexto abaixo:**
+
+- **A margem do limiar é negativa (−0,0088), não ~0,004.** Com a consulta crua,
+  o GD-18 (vacina de HPV para criança) tem score 0,8625, acima do limiar e do
+  pior caso em escopo (GD-13, 0,8536). Em produção, o roteador barra o caso
+  antes da busca. Detalhes em `docs/avaliacao/recuperacao.md`.
+- **Experimento descartado:** tirar do calendário os 29 parágrafos só
+  pediátricos não mudou nenhum caso em escopo e levou o GD-18 a 0,8627. A
+  sobreposição é de domínio (qualquer pergunta sobre vacina fica entre 0,85 e
+  0,90). A mudança exigiria `corpus-v1.0.1`, a revisão de 7 trechos fixados
+  pelos agentes e um novo benchmark, sem ganho de métrica, e foi desfeita.
+- **Download pelo gov.br:** funcionou de uma máquina local (coleta e
+  listagens). O acesso a partir do GitHub Actions só pode ser confirmado
+  depois do merge.
+
 **Objetivo:** medir a qualidade do recuperador (recall@k, MRR, margem do
 limiar) com o golden dataset, detectar sozinho quando um PDF oficial muda na
 origem ou quando sai uma publicação nova no escopo, e fechar a lacuna da gripe
@@ -39,8 +81,9 @@ manifesto aprovado.
   do top-k.
 - **Limiar atual:** `LIMIAR_PADRAO = 0.85`. O comentário em
   `recuperacao.py:47-50` diz que os casos em escopo ficam em [0,8536; 0,9037] e
-  os de fora abaixo de 0,85. **A margem é de cerca de 0,004.** A avaliação vai
-  passar a medir essa margem a cada índice.
+  os de fora abaixo de 0,85, o que daria uma margem de cerca de 0,004. A
+  avaliação passou a medir essa margem a cada índice e mostrou que, com a
+  consulta crua, ela é negativa (ver o status no topo).
 - **Limitação da avaliação:** em produção, os agentes montam consultas
   próprias e aplicam filtros. Aqui a consulta é o `relato_textual` cru, sem
   filtro, então a avaliação mede o recuperador isolado, num cenário mais
@@ -59,8 +102,9 @@ manifesto aprovado.
 - **Listagens do gov.br:** as páginas de notas técnicas e de guias de cada ano
   são HTML do Plone. Cada item é um `<article class="tileItem ...">` com o
   link (`a.summary.url`), a descrição (`span.description`) e a data de
-  publicação (depois de `icon-day`). Vêm 30 por página, paginadas com
-  `?b_start:int=30`. A API REST do portal (`@search`) devolve `401`.
+  publicação (depois de `icon-day`). O tamanho da página varia (15 nos guias,
+  30 nas notas), com paginação por `?b_start:int=<início>`. A API REST do
+  portal (`@search`) devolve `401`.
 - **Agentes usam chunks fixos:** `src/agents/fontes_medicamentos_condutas.py`
   e `fontes_imunizacao.py` fixam `chunk_id` e hash do texto de cada evidência.
   Um documento novo no índice não muda nenhuma resposta até ganhar regras ali
