@@ -33,7 +33,8 @@ do Ministério da Saúde, sempre com o trecho literal que as sustenta.
   `Production`, ligada ao *run* do benchmark que a validou (Seção 7).
 * **Validação ponta a ponta:** as duas jornadas de usuário foram
   testadas da entrada até o voto aparecer no painel do Grafana, no Docker
-  Compose local e na produção (Seção 6).
+  Compose local e na produção, e de novo em 07/12 com a `main` final
+  (Seção 6).
 
 **Execução em 1 passo** (com Docker e a chave do Groq no `.env`):
 
@@ -227,6 +228,12 @@ rodou no Compose local (95 s). A segunda rodou na **produção**, contra a VM
 Azure por túnel SSH, depois do merge do Model Registry (110 s). As duas
 devolveram os mesmos selos, itens e evidências.
 
+**Revalidação de 07/12/2026 com a `main` final (`b8e0610`): 6 testes
+aprovados em 77 s**, no Compose local com a imagem construída do zero. Ela
+cobre a correção de cores do Grafana, que entrou depois da rodada na
+produção. Os selos, os itens e o número de evidências foram os mesmos. As
+capturas estão em `docs/avaliacao/e2e/main-b8e0610/`.
+
 | Jornada | Selo | Rota | O que a resposta trouxe | Voto *Útil* |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 — vacinação na gestação | `CONTRAINDICADA` | `triagem_vacinal` | Febre amarela e dengue contraindicadas na gestação; dTpa, dT, influenza e covid-19 indicadas; 12 trechos do calendário, da nota técnica de febre amarela e da bula da Qdenga | +1 na API, no Prometheus e no Grafana |
@@ -268,10 +275,11 @@ qualidade, consultas por rota, aprovação e votos *Inútil* por versão do
 pipeline e taxa de abstenção. Os 2 alertas (votos *Inútil* ≥ 30% e abstenção
 ≥ 20%) só avisam a equipe; nenhum deles muda o sistema sozinho.
 
-![Painel de operação do Grafana depois dos votos das jornadas](../avaliacao/e2e/grafana-operacao.png)
+![Painel de operação do Grafana depois dos votos das jornadas](../avaliacao/e2e/main-b8e0610/grafana-operacao.png)
 
-A captura é da validação local de 06/12, logo depois dos votos: API saudável,
-aprovação de 100% na versão `v0.1.0`, abstenção de 0% e nenhum alerta.
+A captura é da revalidação de 07/12 com a `main` final, logo depois dos
+votos: API saudável, aprovação de 100% na versão `v0.1.0`, abstenção de 0% e
+nenhum alerta.
 
 **MLflow.** O benchmark fica no experimento `evidencia-saude-benchmark` do
 MLflow local. O run pai `benchmark-golden-v3.0.0-20261204-064305` guarda a

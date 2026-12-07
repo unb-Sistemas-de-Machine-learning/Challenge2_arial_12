@@ -1,0 +1,183 @@
+{
+  "request_id": "6b33f50a-81e0-4dcb-92f4-07ab9c24044d",
+  "timestamp_resposta": "2026-12-07T12:20:35Z",
+  "rota_acionada": "hibrida",
+  "agentes_executados": [
+    "agente_estruturador_roteador",
+    "agente_medicamentos_condutas"
+  ],
+  "classificacao_risco": "ALERTA_RISCO_GRAVE",
+  "resumo_decisao": "Confira os achados sustentados pelos documentos oficiais recuperados.",
+  "detalhamento_vacinal": null,
+  "detalhamento_clinico_medicamentoso": {
+    "medicamentos_avaliados": [
+      {
+        "medicamento": "ibuprofeno",
+        "status": "CONTRAINDICADO",
+        "justificativa": "O medicamento é contraindicado na suspeita de dengue. Há risco de sangramento.",
+        "evidencia_ids": [
+          "EV-01",
+          "EV-02"
+        ]
+      }
+    ],
+    "doenca_ou_condicao_contexto": "dengue",
+    "condutas_seguras": [
+      {
+        "texto": "Procure uma unidade de saúde para avaliação.",
+        "evidencia_ids": [
+          "EV-03"
+        ]
+      },
+      {
+        "texto": "Siga a orientação do serviço de saúde sobre hidratação oral e repouso.",
+        "evidencia_ids": [
+          "EV-04"
+        ]
+      },
+      {
+        "texto": "Evite se automedicar e procure urgência se houver sangramento ou outro sinal de alarme.",
+        "evidencia_ids": [
+          "EV-04"
+        ]
+      },
+      {
+        "texto": "Evite anti-inflamatórios não esteroides e salicilatos na suspeita de dengue.",
+        "evidencia_ids": [
+          "EV-01"
+        ]
+      }
+    ],
+    "sinais_de_alarme": [
+      {
+        "texto": "Dor abdominal intensa e contínua",
+        "evidencia_ids": [
+          "EV-05",
+          "EV-06"
+        ]
+      },
+      {
+        "texto": "Vômitos persistentes",
+        "evidencia_ids": [
+          "EV-05",
+          "EV-06"
+        ]
+      },
+      {
+        "texto": "Sangramento de mucosa",
+        "evidencia_ids": [
+          "EV-05",
+          "EV-06"
+        ]
+      },
+      {
+        "texto": "Desmaio ou sensação de desmaio ao se levantar",
+        "evidencia_ids": [
+          "EV-05",
+          "EV-06"
+        ]
+      },
+      {
+        "texto": "Letargia ou irritabilidade",
+        "evidencia_ids": [
+          "EV-05",
+          "EV-06"
+        ]
+      }
+    ]
+  },
+  "evidencias_oficiais": [
+    {
+      "evidencia_id": "EV-01",
+      "chunk_id": "ms-dengue-6ed-contraindicacoes-p29-c03",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Dengue: diagnóstico e manejo clínico - adulto e criança (6ª edição, 2024)",
+      "categoria": "protocolo_clinico",
+      "secao": "contraindicacoes",
+      "publico_alvo": [
+        "geral",
+        "pacientes_com_dengue"
+      ],
+      "trecho_literal": "c. Não utilizar salicilatos ou anti-inflamatórios não esteroides e corticosteroides.",
+      "score_similaridade": 0.877687
+    },
+    {
+      "evidencia_id": "EV-02",
+      "chunk_id": "anvisa-bula-ibuprofeno-contraindicacoes-p03-c01",
+      "orgao_emissor": "ANVISA",
+      "titulo_documento": "Bula do paciente - Ibuprofeno 600 mg (cápsula gelatinosa mole)",
+      "categoria": "bula_medicamento",
+      "secao": "contraindicacoes",
+      "publico_alvo": [
+        "geral",
+        "gestante"
+      ],
+      "trecho_literal": "Este medicamento é contraindicado durante o terceiro trimestre de gravidez.\nEste medicamento é contraindicado em caso de suspeita de dengue, pois pode aumentar o risco de sangramentos.\nNão use este medicamento caso tenha problemas no estômago.\nNão tome este medicamento por período maior do que está recomendado na bula ou recomendado pelo médico, pois pode causar problemas nos rins, estômago, intestino, coração e vasos sanguíneos.",
+      "score_similaridade": 0.913507
+    },
+    {
+      "evidencia_id": "EV-03",
+      "chunk_id": "ms-dengue-6ed-condutas-gerais-p26-c01",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Dengue: diagnóstico e manejo clínico - adulto e criança (6ª edição, 2024)",
+      "categoria": "protocolo_clinico",
+      "secao": "condutas_gerais",
+      "publico_alvo": [
+        "geral",
+        "pacientes_com_dengue"
+      ],
+      "trecho_literal": "O paciente que busca a unidade de saúde deve ser acolhido e, a seguir, submetido à triagem classificatória de risco.\nA classificação de risco do paciente com dengue é específica, visando reduzir o tempo de espera no serviço de saúde e melhorar a assistência prestada ao paciente. Para essa classificação, foram utilizados os critérios da Política Nacional de Humanização (PNH) do Ministério da Saúde e o estadiamento da doença, conforme apresentado no Quadro 2.\nOs dados de anamnese e exame físico obtidos serão usados para fazer esse estadiamento e orientar as medidas terapêuticas cabíveis.\nQuadro 2 Classificação de risco de acordo com os sinais e sintomas\nAZUL Grupo A Atendimento conforme horário de chegada.\nVERDE Grupo B Prioridade não urgente.\nAMARELO Grupo C Urgência, atendimento o mais rápido possível.\nVERMELHO Grupo D Emergência, paciente com necessidade de atendimento imediato.\nFonte: Brasil (2009).",
+      "score_similaridade": 0.854891
+    },
+    {
+      "evidencia_id": "EV-04",
+      "chunk_id": "ms-dengue-6ed-manejo-clinico-p29-c04",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Dengue: diagnóstico e manejo clínico - adulto e criança (6ª edição, 2024)",
+      "categoria": "protocolo_clinico",
+      "secao": "manejo_clinico",
+      "publico_alvo": [
+        "geral",
+        "pacientes_com_dengue"
+      ],
+      "trecho_literal": "d. Orientar repouso e prescrever dieta e hidratação oral, conforme orientações (Quadro 3).\ne. Orientar o paciente a não se automedicar e a procurar imediatamente o serviço de urgência, em caso de sangramentos ou surgimento de sinais de alarme.\nf. Agendar o retorno para reavaliação clínica no dia de melhora da febre, em função do possível início da fase crítica. Caso não haja defervescência, retornar no quinto dia da doença.\ng. Preencher o cartão de acompanhamento da dengue e liberar o paciente para o domicílio com orientações.\nh. Orientar em relação às medidas de eliminação de criadouros do Aedes aegypti, conforme cenário entomológico local.\ni. Reforçar o uso de repelentes em pacientes sintomáticos suspeitos de dengue, pois na viremia podem ser fonte do vírus para o mosquito e contribuir com a transmissão.\nj. Esclarecer ao paciente que exames específicos para a confirmação não são necessários para a conduta terapêutica.",
+      "score_similaridade": 0.86091
+    },
+    {
+      "evidencia_id": "EV-05",
+      "chunk_id": "ms-dengue-6ed-sinais-de-alarme-p13-c03",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Dengue: diagnóstico e manejo clínico - adulto e criança (6ª edição, 2024)",
+      "categoria": "protocolo_clinico",
+      "secao": "sinais_de_alarme",
+      "publico_alvo": [
+        "geral",
+        "pacientes_com_dengue"
+      ],
+      "trecho_literal": "Os sinais de alarme devem ser rotineiramente pesquisados e valorizados, assim como os pacientes orientados a procurar a assistência médica na ocorrência deles.\nA maioria dos sinais de alarme é resultante do aumento da permeabilidade vascular, que marca o início da deterioração clínica do paciente e sua possível evolução para o choque por extravasamento plasmático. O Quadro 1 apresenta os sinais de alarme.\nQuadro 1 Sinais de alarme da dengue\n• Dor abdominal intensa (referida ou à palpação) e contínua.\n• Vômitos persistentes.\n• Acúmulo de líquidos (ascite, derrame pleural, derrame pericárdico).\n• Hipotensão postural ou lipotimia.\n• Hepatomegalia >2 cm abaixo do rebordo costal.\n• Sangramento de mucosa.\n• Letargia e/ou irritabilidade.\nFonte: World Health Organization (2009).",
+      "score_similaridade": 0.884156
+    },
+    {
+      "evidencia_id": "EV-06",
+      "chunk_id": "ms-dengue-6ed-sinais-de-alarme-p56-c03",
+      "orgao_emissor": "MINISTERIO_DA_SAUDE",
+      "titulo_documento": "Dengue: diagnóstico e manejo clínico - adulto e criança (6ª edição, 2024)",
+      "categoria": "protocolo_clinico",
+      "secao": "sinais_de_alarme",
+      "publico_alvo": [
+        "geral",
+        "pacientes_com_dengue"
+      ],
+      "trecho_literal": "É todo caso de dengue que, no período de defervescência da febre, apresenta um ou mais dos seguintes sinais de alarme: dor abdominal intensa (referida ou à palpação) e contínua; vômitos persistentes; acúmulo de líquidos (ascite, derrame pleural, derrame pericárdico); hipotensão postural e/ou lipotimia; hepatomegalia >2 cm abaixo do rebordo costal; sangramento de mucosa; letargia e/ou irritabilidade; aumento progressivo do hematócrito.",
+      "score_similaridade": 0.884646
+    }
+  ],
+  "disclaimer_medico": "Aviso importante: o EvidencIA Saúde é um sistema de apoio informativo baseado em documentos oficiais da Anvisa e do Ministério da Saúde. Ele não realiza diagnóstico médico, não prescreve medicamentos ou vacinas e não substitui avaliação por médico, farmacêutico ou unidade básica de saúde (UBS). Em caso de sintomas graves, sinais de alarme ou emergência, procure imediatamente uma UPA, pronto-socorro ou ligue para o SAMU (192).",
+  "metadados_execucao": {
+    "versao_pipeline": "v0.1.0",
+    "versao_prompt": "prompts-v1.0.0",
+    "versao_indice_rag": "corpus-v1.0.0",
+    "modelo_llm": "openai/gpt-oss-20b",
+    "latencia_ms": 3329
+  }
+}

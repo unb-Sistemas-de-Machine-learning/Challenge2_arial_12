@@ -18,7 +18,7 @@ aparece no Prometheus e no painel do Grafana.
 | :--- | :--- |
 | Testes | `tests/e2e/test_jornadas_compose.py` |
 | Serviços testados | `docker-compose.yml` (API, interface, Prometheus e Grafana) |
-| Respostas e capturas desta validação | `docs/avaliacao/e2e/` |
+| Respostas e capturas desta validação | `docs/avaliacao/e2e/` (06/12) e `docs/avaliacao/e2e/main-b8e0610/` (revalidação de 07/12, Seção 4) |
 
 ---
 
@@ -249,3 +249,96 @@ deles muda o selo nem os itens.
 * **Produção acessada por túnel.** Na VM, a suíte inteira rodou por túnel
   SSH, porque a API, o Prometheus e o Grafana não ficam expostos. Só a
   interface (<http://68.211.148.20>) é pública.
+
+---
+
+## 4. Revalidação da `main` final — 07/12/2026
+
+A rodada na produção (Seção 3.3) testou o commit `af73b13`. Depois dele, a
+`main` recebeu o merge do PR `#43` (`b8e0610`), que trouxe a correção de
+cores do Grafana (Seção 3.6), os próprios testes e a documentação. O código
+da API, dos agentes, do RAG e dos *guardrails* não mudou, mas a correção do
+painel nunca tinha passado pela suíte. Por isso a suíte rodou de novo, no
+Compose local, com a `main` final.
+
+### 4.1 Ambiente
+
+| Item | Valor |
+| :--- | :--- |
+| Código | `main` em `b8e0610` (merge do PR `#43`), imagem construída do zero com `docker compose up --build --wait` |
+| Máquina | macOS 26.7 (arm64), Docker Desktop (10 CPUs, 8 GB) e Docker Compose 5.4.0 |
+| Navegador | Firefox 159 do Playwright, no lugar do Chrome (ver Seção 4.4) |
+| LLM | `openai/gpt-oss-20b` no plano gratuito do Groq |
+| Índice | 383 *chunks*, `hash_indice` `b6a9f440…1271`, igual ao manifesto aprovado e à versão `Production` do Model Registry |
+| Versões no `/health` | pipeline `v0.1.0`, `prompts-v1.0.0`, `corpus-v1.0.0`, `top_k=5`, limiar `0.85` |
+
+### 4.2 Resultado dos testes
+
+```sh
+UI_PORT=8501 EVIDENCIA_E2E=1 EVIDENCIA_E2E_SAIDA=docs/avaliacao/e2e/main-b8e0610 \
+  uv run --env-file .env --with playwright pytest tests/e2e -v
+```
+
+**6 testes aprovados em 77 s** (07/12/2026, das 09:20 às 09:21 em Brasília).
+
+| Teste | Resultado | Duração |
+| :--- | :-: | --: |
+| `test_servicos_do_compose_estao_saudaveis` | ✅ | < 1 s |
+| `test_jornada_pela_api_ate_o_grafana[jornada1-vacinacao]` | ✅ | 12,7 s |
+| `test_jornada_pela_api_ate_o_grafana[jornada2-automedicacao]` | ✅ | 15,6 s |
+| `test_jornada_pela_interface_ate_o_grafana[jornada1-vacinacao]` | ✅ | 11,6 s |
+| `test_jornada_pela_interface_ate_o_grafana[jornada2-automedicacao]` | ✅ | 32,0 s |
+| `test_painel_do_grafana_mostra_os_votos` | ✅ | 3,5 s |
+
+As jornadas devolveram o mesmo resultado da Seção 3.4:
+
+| | Jornada 1 — vacinação na gestação | Jornada 2 — automedicação na dengue |
+| :--- | :--- | :--- |
+| Selo | `CONTRAINDICADA` | `ALERTA_RISCO_GRAVE` |
+| Rota | `triagem_vacinal` | `hibrida` |
+| Itens | Hepatite B em dia. dT, dTpa, influenza e covid-19 indicadas. Febre amarela e dengue contraindicadas na gestação. | Ibuprofeno contraindicado na suspeita de dengue. 4 condutas seguras e 5 sinais de alarme. |
+| Evidências | 12 trechos | 6 trechos |
+| Latência informada pela API | 3,6 s | 3,3 s |
+
+Os dois achados de resumo da Seção 3.7 continuam: o resumo da jornada 1 ainda
+começa pela hepatite B, e o da jornada 2 continua genérico.
+
+### 4.3 Capturas
+
+**Jornada 1 na interface**, no Firefox.
+
+![Painel da jornada 1 na interface, revalidação da main](e2e/main-b8e0610/jornada1-vacinacao-painel.png)
+
+**Jornada 2 na interface**, no Firefox.
+
+![Painel da jornada 2 na interface, revalidação da main](e2e/main-b8e0610/jornada2-automedicacao-painel.png)
+
+**Painel de operação no Grafana**, logo depois dos votos, já com a correção
+de cores da Seção 3.6: a aprovação de 100% e os 0% de votos *Inútil* da
+versão `v0.1.0` aparecem em verde, a API está saudável e nenhum alerta
+disparou. O Compose tinha acabado de subir, então o painel por rota mostra 3
+consultas por jornada: as 2 desta rodada e a da tentativa anterior pela
+interface, interrompida pela falta do corpus da Seção 4.4 (o `increase`
+extrapola para 3,04).
+
+![Painel de operação do Grafana, revalidação da main](e2e/main-b8e0610/grafana-operacao.png)
+
+As respostas completas da API estão em
+`docs/avaliacao/e2e/main-b8e0610/jornada1-vacinacao-resposta.json` e
+`docs/avaliacao/e2e/main-b8e0610/jornada2-automedicacao-resposta.json`.
+
+### 4.4 Diferenças em relação às rodadas de 06/12
+
+* **Firefox no lugar do Chrome.** A máquina não tinha o Google Chrome, e o
+  teste abre o navegador com `playwright.chromium.launch(channel="chrome")`.
+  Um *plugin* temporário do pytest, fora do repositório, trocou essa chamada
+  pelo Firefox do Playwright (`playwright install firefox`). O código dos
+  testes não mudou, e o fluxo e as conferências foram os mesmos.
+* **Interface na porta 8501.** A porta 80 da máquina estava ocupada por outro
+  projeto, então a interface subiu com `UI_PORT=8501`, que o teste também lê.
+* **Corpus da conferência.** Como na rodada da produção, o
+  `data/processed/chunks.jsonl` foi copiado do container da API
+  (`docker compose cp api:/app/data/processed/chunks.jsonl data/processed/`),
+  porque é gerado no build da imagem.
+* **Só local.** A VM não foi testada de novo nesta rodada. O deploy do merge
+  `b8e0610` na VM não foi conferido aqui.

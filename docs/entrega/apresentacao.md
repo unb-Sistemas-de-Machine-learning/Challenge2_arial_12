@@ -51,5 +51,6 @@ sugestões para quem apresenta.
    `Production` e o **Source Run**, que leva ao 100% do benchmark.
 
 **Plano B.** O plano gratuito do Groq pode demorar ou esgotar a cota. Se a
-consulta passar de um minuto, siga com as capturas da validação de 06/12 em
+consulta passar de um minuto, siga com as capturas das validações de 06/12 e
+07/12 em
 [Testes ponta a ponta](/avaliacao/testes-ponta-a-ponta.md).
