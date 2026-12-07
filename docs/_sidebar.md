@@ -24,6 +24,7 @@
 * **Avaliação**
   * [Golden Dataset de Casos Críticos](/avaliacao/golden-dataset.md)
   * [Benchmark LLM Puro × Multiagentes + RAG](/avaliacao/benchmark-llm-puro-vs-rag.md)
+  * [Avaliação da Recuperação](/avaliacao/recuperacao.md)
   * [Testes Ponta a Ponta das Jornadas](/avaliacao/testes-ponta-a-ponta.md)
 
 * **Operação**
